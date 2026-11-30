@@ -28,6 +28,7 @@ Professional, modern, and growth-oriented. Confident without hype. Plain languag
 - Trust and clarity over flashy effects
 - Case studies show real outcomes and scope (marketing + ads + AI), not vanity metrics
 - The shortlist is a lead path; service copy must not contain fees, invented numbers, guarantees, or client names
+- Offer: month to month with no three-month contract; 15-day risk-free trial (first month paid at kickoff, full refund if cancelled by day 15). Never mention a setup fee
 - Promotion copy states only the owner's confirmed terms. Never invent prices, refund mechanics, eligibility rules, or scarcity; say specifics are confirmed on the call
 - Founder photos are used sparingly (five placements across home, about, contact; currently empty and appear automatically when the named files are added to `src/assets/founder/`) to humanize the business, not on every page
 

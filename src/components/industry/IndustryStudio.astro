@@ -11,7 +11,7 @@ import IndustryVisual from "./IndustryVisual.astro";
 import ServiceVisual from "../studio/ServiceVisual.astro";
 import IndustryAnswer from "./IndustryAnswer.astro";
 import { inSentence, playSearchText, serviceName, serviceNum, stageLabel } from "./industry-utils";
-import { PROMO, isPromoActive, promoDeadlineLine } from "../../data/promo";
+import { PROMO, isPromoActive, isPromoOver, promoDeadlineLine } from "../../data/promo";
 import "../../styles/studio.css";
 import "../../styles/promo.css";
 
@@ -126,13 +126,13 @@ const promoTerms = PROMO.benefits
             </a>
             <a class="studio-btn-ghost" href="#plays" data-studio-show-grid>See all {total} plays</a>
           </div>
-          <p
+          {!isPromoOver() && <p
             class="ind-hero-promo"
             data-promo-when="active"
             {...(!promoActive ? { "data-promo-build-off": "" } : {})}
           >
             <strong>Black Friday:</strong> {promoTerms}. {promoDeadlineLine()}.
-          </p>
+          </p>}
           <p class="ind-summary"><span class="ind-summary__label">What we do</span> {industry.seo.serviceSummary}</p>
           <p class="studio-intro__note">
             <span aria-hidden="true"></span>

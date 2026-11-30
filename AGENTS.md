@@ -21,12 +21,13 @@ Codex handoff prompt: [CODEX_HANDOFF.md](./CODEX_HANDOFF.md)
   - Shortlist logic: `src/lib/shortlist.ts` (localStorage key `maaxgen-interested-services`)
   - Shortlist pill and plan dialog: `src/components/studio/ShortlistPill.astro`, `src/components/studio/PlanDialog.astro`, mounted in `src/layouts/BaseLayout.astro`
   - When testing, never submit the plan or contact form to the live webhook; stub `window.fetch` instead.
-- Promotions (Black Friday / Cyber Monday, promo id `bfcm-2026`):
-  - Config and terms: `src/data/promo.ts`. The window is set by the `PROMO_START` and `PROMO_END` strings at the top of the file (currently 16 November 2026 through the end of 30 November 2026, US Mountain Time).
+- Offer terms (current): month to month, no three-month contract; 15-day risk-free trial (new clients pay the first month at kickoff, full refund if cancelled by day 15; never "free trial"). Do not mention a setup fee. Stated on `src/pages/pricing.astro`.
+- Promotions (Black Friday / Cyber Monday, promo id `bfcm-2026`): ENDED early on 30 November 2026. The top promo bar was removed, offer markup is skipped at build time via `isPromoOver()`, and `/black-friday` shows only the ended message. The notes below describe how it worked; rewrite its copy before reusing it.
+  - Config and terms: `src/data/promo.ts`. The window is set by the `PROMO_START` and `PROMO_END` strings at the top of the file (currently closed: the end is the start of 30 November 2026, US Mountain Time).
   - Terms are exactly three statements: 15-day risk-free trial (first month paid at kickoff, full refund if cancelled by day 15; never "free trial"), no monthly contract, setup fee waived for a marketing text opt-in. SMS consent wording lives in `src/lib/sms-consent.ts` and renders through `src/components/forms/SmsConsent.astro`.
   - Self-expiry: promo elements hide themselves outside the window at build time and again in the browser at view time. No rebuild is needed when it ends.
   - Surfaces and files:
-    - Top promo bar: `src/components/Header.astro`
+    - Top promo bar: removed (was in `src/components/Header.astro`)
     - Homepage band: `src/components/promo/PromoBand.astro`
     - Offer page with claim form: `src/pages/black-friday.astro` (`/black-friday`)
     - Callout: `src/pages/pricing.astro`

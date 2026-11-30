@@ -1,6 +1,6 @@
 ---
 import "../../styles/promo.css";
-import { PROMO, isPromoActive, promoDeadlineLine } from "../../data/promo";
+import { PROMO, isPromoActive, isPromoOver, promoDeadlineLine } from "../../data/promo";
 import PromoBenefits from "./PromoBenefits.astro";
 import PromoCountdown from "./PromoCountdown.astro";
 
@@ -15,6 +15,7 @@ interface Props {
 const { href = "/black-friday/#claim", label = PROMO.cta.claim, placement = "home_band" } = Astro.props;
 const active = isPromoActive(new Date());
 ---
+{!isPromoOver() && (
 <section
   class="promo-band-section"
   aria-labelledby="promo-band-title"
@@ -44,6 +45,7 @@ const active = isPromoActive(new Date());
     </div>
   </div>
 </section>
+)}
 <script>
   import { initPromo } from "./promo-client";
   initPromo();
