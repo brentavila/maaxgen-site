@@ -6,12 +6,13 @@ import "../styles/promo.css";
 import Honeypot from "../components/forms/Honeypot.astro";
 import SmsConsent from "../components/forms/SmsConsent.astro";
 import FounderBand from "../components/founder/FounderBand.astro";
-import { PROMO, isPromoActive, promoDeadlineLine } from "../data/promo";
+import { PROMO, isPromoActive, isPromoOver, promoDeadlineLine } from "../data/promo";
 import { services, categories } from "../data/services";
 import FounderImage from "../components/founder/FounderImage.astro";
 import { getFounderImage } from "../components/founder/founder-assets";
 
 const active = isPromoActive(new Date());
+const over = isPromoOver();
 const buildOff = (when: "active" | "ended") =>
   (when === "active") !== active ? { "data-promo-build-off": "" } : {};
 
@@ -46,11 +47,11 @@ const steps = [
 
 <BaseLayout
   title="Black Friday and Cyber Monday Offer"
-  description={PROMO.copy.metaDescription}
+  description={over ? "The MaaxGen Black Friday and Cyber Monday offer has ended." : PROMO.copy.metaDescription}
   ctaHref={active ? "#claim" : "/ad-account-grader/"}
   ctaLabel={active ? PROMO.cta.claim : PROMO.cta.alt}
 >
-  <div data-promo-when="active" {...buildOff("active")}>
+  {!over && <div data-promo-when="active" {...buildOff("active")}>
     <section class="promo promo-hero" aria-labelledby="promo-hero-title">
       <div class="container promo-hero__grid">
         <div class="promo-hero__main" data-reveal>
@@ -294,7 +295,7 @@ const steps = [
         </div>
       </div>
     </section>
-  </div>
+  </div>}
 
   <section class="section promo-ended" data-promo-when="ended" {...buildOff("ended")}>
     <div class="container">

@@ -1,6 +1,6 @@
 ---
 import "../styles/promo.css";
-import { PROMO, isPromoActive } from "../data/promo";
+import { PROMO } from "../data/promo";
 import { industries } from "../data/industries";
 
 interface Props {
@@ -27,10 +27,6 @@ const nav = [
 
 const pathname = Astro.url.pathname;
 
-const promoActive = isPromoActive(new Date());
-const buildOff = (when: "active" | "ended") =>
-  (when === "active") !== promoActive ? { "data-promo-build-off": "" } : {};
-
 function isActive(href: string) {
   if (href === "/") return pathname === "/" || pathname === "";
   const base = href.endsWith("/") ? href.slice(0, -1) : href;
@@ -45,28 +41,6 @@ function isActive(href: string) {
     document.documentElement.setAttribute("data-promo", now >= Date.parse(promoStart) && now < Date.parse(promoEnd) ? "on" : "off");
   })();
 </script>
-{!landing && (
-  <aside class="promo-bar" aria-label={`${PROMO.name} offer`} data-promo-when="active" {...buildOff("active")}>
-    <div class="container promo-bar__inner">
-      <p>
-        <strong class="promo-bar__lead promo-bar__lead--offer">{PROMO.name}:</strong>
-        <span class="promo-bar__long">{PROMO.benefits.map((b) => b.label).join(" · ")}</span>
-        <span class="promo-bar__short">{PROMO.copy.barShort}</span>
-      </p>
-      <a href="/black-friday/" data-promo-cta data-promo-placement="bar">{PROMO.cta.see}</a>
-    </div>
-  </aside>
-  <aside class="promo-bar" aria-label="Free ad account grader" data-promo-when="ended" {...buildOff("ended")}>
-    <div class="container promo-bar__inner">
-      <p>
-        <strong class="promo-bar__lead">Free two-minute diagnostic:</strong>
-        <span class="promo-bar__long">Find the weak point in the system around your ads.</span>
-        <span class="promo-bar__short">Free two-minute ad diagnostic</span>
-      </p>
-      <a href="/ad-account-grader/">Get my grade</a>
-    </div>
-  </aside>
-)}
 <header class:list={["site-header", landing && "site-header--landing"]}>
   <div class="container site-header__inner">
     <a href="/" class="logo" aria-label="MaaxGen home">

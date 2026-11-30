@@ -1,9 +1,10 @@
 ---
 import "../../styles/promo.css";
-import { PROMO, isPromoActive } from "../../data/promo";
+import { PROMO, isPromoActive, isPromoOver } from "../../data/promo";
 
 const active = isPromoActive(new Date());
 ---
+{!isPromoOver() && (
 <section
   class="promo-callout-section"
   aria-label={`${PROMO.name} offer`}
@@ -25,6 +26,7 @@ const active = isPromoActive(new Date());
     </div>
   </div>
 </section>
+)}
 <script>
   import { initPromo } from "./promo-client";
   initPromo();

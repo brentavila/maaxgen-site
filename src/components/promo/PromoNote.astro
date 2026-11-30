@@ -1,11 +1,13 @@
 ---
 import "../../styles/promo.css";
-import { PROMO, isPromoActive } from "../../data/promo";
+import { PROMO, isPromoActive, isPromoOver } from "../../data/promo";
 
 const active = isPromoActive(new Date());
 ---
+{!isPromoOver() && (
 <p
   class="promo-note"
   data-promo-when="active"
   {...(!active ? { "data-promo-build-off": "" } : {})}
 >{PROMO.copy.note}</p>
+)}

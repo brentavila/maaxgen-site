@@ -11,7 +11,7 @@ import SmsConsent from "../forms/SmsConsent.astro";
 import PromoNote from "../promo/PromoNote.astro";
 import FounderImage from "../founder/FounderImage.astro";
 import { getFounderImage, hasFounderImage } from "../founder/founder-assets";
-import { isPromoActive, promoDeadlineLine } from "../../data/promo";
+import { isPromoActive, isPromoOver, promoDeadlineLine } from "../../data/promo";
 import { inSentence } from "./industry-utils";
 import "../../styles/founder.css";
 
@@ -158,11 +158,11 @@ const siteIsUrl = /url|website|domain/i.test(site.label) && !/name/i.test(site.l
         <SmsConsent />
 
         <PromoNote />
-        <p
+        {!isPromoOver() && <p
           class="promo-note ind-lead__deadline"
           data-promo-when="active"
           {...(!promoActive ? { "data-promo-build-off": "" } : {})}
-        >{promoDeadlineLine()}.</p>
+        >{promoDeadlineLine()}.</p>}
         <button type="submit" class="btn btn--primary ind-lead__submit">
           {form.submitLabel} <span aria-hidden="true">→</span>
         </button>

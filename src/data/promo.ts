@@ -1,6 +1,10 @@
 /**
  * Black Friday / Cyber Monday promotion: the single source of truth.
  *
+ * ENDED EARLY by the owner on November 30, 2026. The copy below describes that
+ * offer and is out of date (setup fee, three-month term): rewrite it before
+ * running another promotion. The top promo bar was removed from Header.astro.
+ *
  * TO CHANGE THE DATES: edit `PROMO_START` and `PROMO_END` below, nothing else.
  * Both are ISO 8601 instants with an explicit offset. The end is exclusive, so
  * "2026-12-01T00:00:00-07:00" means the offer runs through the end of Monday,
@@ -24,7 +28,7 @@
  * Do not add prices, eligibility, scarcity, or other savings here.
  */
 export const PROMO_START = "2026-11-16T00:00:00-07:00";
-export const PROMO_END = "2026-12-01T00:00:00-07:00";
+export const PROMO_END = "2026-11-30T00:00:00-07:00";
 
 const TIME_ZONE = "America/Denver";
 
@@ -93,6 +97,11 @@ export function isPromoActive(now: Date = new Date()): boolean {
   const end = Date.parse(PROMO.end);
   if (Number.isNaN(t) || Number.isNaN(start) || Number.isNaN(end)) return false;
   return t >= start && t < end;
+}
+
+/** True once the window has closed. Components skip offer markup at build time. */
+export function isPromoOver(now: Date = new Date()): boolean {
+  return now.getTime() >= Date.parse(PROMO.end);
 }
 
 /** Milliseconds until the promotion ends (can be negative). */
