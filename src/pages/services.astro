@@ -1,221 +1,245 @@
 ---
+/**
+ * Services: continues the homepage story (scattered pieces → one connected system).
+ * Hero → four capabilities (each ends in a "therefore") → the loop → local vs e-commerce
+ * → first 90 days → pick what you need (shortlist). One CTA throughout:
+ * "Get Custom Plan & Pricing", which opens the plan dialog (PlanDialog.astro, mounted in
+ * BaseLayout). Without JS the links fall back to /contact/.
+ */
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { serviceById } from "../data/services";
+import "../styles/home.css";
+import "../styles/services.css";
 
-const pillars = [
+const CTA_LABEL = "Get Custom Plan & Pricing";
+
+const capabilities = [
   {
-    index: "01",
     title: "Strategy",
-    outcome: "Know what to do next and why it matters.",
-    detail:
-      "We turn goals, margins, customer behavior, and market context into a focused 90-day plan.",
-    items: ["Positioning and offers", "Campaign priorities", "Revenue-focused measurement"],
+    lines: [
+      "We turn your goals into a clear 90-day priority list.",
+      "No six-month discovery. Just what to do first so revenue moves.",
+    ],
+    therefore: "You stop guessing which lever to pull.",
   },
   {
-    index: "02",
     title: "Creative and web",
-    outcome: "Give the right customer a reason to act.",
-    detail:
-      "Campaign messages, ads, and landing pages stay aligned from first impression through conversion.",
-    items: ["Ad creative and copy", "Landing pages", "Conversion-focused website improvements"],
+    lines: [
+      "Ads, landing pages, and the site say the same thing.",
+      "The next step is obvious, so more clicks turn into conversations.",
+    ],
+    therefore: "Traffic stops dying on the wrong page.",
   },
   {
-    index: "03",
     title: "Paid media",
-    outcome: "Put the message in front of buyers with intent.",
-    detail:
-      "Search, social, and retargeting are managed against qualified leads, sales, and return.",
-    items: ["Campaign management", "Creative testing", "Budget and channel decisions"],
+    lines: [
+      "We only spend on people who are ready to buy.",
+      "Creative gets tested. Budgets move toward what actually produces customers.",
+    ],
+    therefore: "Less money disappears on clicks that never convert.",
   },
   {
-    index: "04",
     title: "Follow-up and AI",
-    outcome: "Turn more interest into revenue without adding busywork.",
-    detail:
-      "Practical automation responds faster, keeps opportunities moving, and organizes what the campaigns learn.",
-    items: ["Speed-to-lead replies", "CRM workflows", "Human-reviewed AI operations"],
+    lines: [
+      "Every lead gets an immediate reply.",
+      "Nothing sits in an inbox or voicemail while you’re busy.",
+    ],
+    therefore: "Good leads stop going cold.",
   },
 ];
 
-const leadJourney = [
-  { when: "Minute 1", title: "Inquiry answered", detail: "An on-brand response arrives while interest is high." },
-  { when: "Day 1", title: "Next step booked", detail: "Reminders keep the opportunity moving without chasing spreadsheets." },
-  { when: "Week 1", title: "Revenue connected", detail: "The pipeline shows what closed and which channel created it." },
-  { when: "Next campaign", title: "Learning compounds", detail: "The result improves the next message, audience, and budget decision." },
+const loop = [
+  { step: "Inquiry comes in", result: "answered immediately" },
+  { step: "Next step", result: "booked or ordered" },
+  { step: "Revenue", result: "tracked back to the source" },
+  { step: "Next month", result: "the system gets smarter" },
 ];
 
-const expectations = [
+const audiences = [
   {
-    window: "Days 1–30",
-    title: "Build the foundation",
-    items: ["Goals and account access", "90-day roadmap", "Tracking and baseline", "Priority conversion fixes"],
+    title: "Local businesses",
+    who: "Home services, studios, clinics, restaurants.",
+    focus: "More booked jobs or classes, fewer no-shows, stronger local presence.",
   },
   {
-    window: "Days 31–60",
-    title: "Launch and learn",
-    items: ["Campaigns go live", "Follow-up starts working", "Creative tests begin", "Clear weekly updates"],
-  },
-  {
-    window: "Days 61–90",
-    title: "Optimize and compound",
-    items: ["Budget follows revenue", "Winning ideas expand", "Weak links get fixed", "Month four starts ahead"],
+    title: "E-commerce",
+    who: "Product brands selling online.",
+    focus: "Smoother revenue, better creative testing, less wasted ad spend.",
   },
 ];
+
+const phases = [
+  { days: "Days 1–30", name: "Foundation", detail: "Tracking, priorities, core creative or pages." },
+  { days: "Days 31–60", name: "Launch and learn", detail: "Live campaigns, real data." },
+  { days: "Days 61–90", name: "Optimize", detail: "Double down on what works, cut what doesn’t." },
+];
+
+/* The shortlist stores catalogue services; each capability adds its set in one tap.
+   Strategy has no catalogue entry because it comes with every plan. */
+const pickGroups = [
+  { title: "Creative and web", ids: ["websites", "landing-pages", "seo", "local-seo", "video", "images"] },
+  { title: "Paid media", ids: ["google-ads", "meta-ads"] },
+  { title: "Follow-up and AI", ids: ["ai-follow-up", "crm-automation"] },
+].map((g) => {
+  const items = g.ids.map((id) => serviceById(id)).filter((s) => s !== undefined);
+  return { ...g, ids: items.map((s) => s.id), names: items.map((s) => s.name).join(", ") };
+});
 ---
 
 <BaseLayout
   title="Services"
-  description="One connected growth system spanning strategy, creative, paid media, websites, follow-up, and practical AI."
+  description="Ads, creative, the site, and follow-up only work when they're connected. See how MaaxGen connects them, then pick what you need for a custom plan with pricing."
 >
-  <section class="phase-hero phase-hero--services">
-    <div class="container phase-hero__grid">
-      <div>
-        <p class="hero-kicker">One team across the customer journey</p>
-        <h1>Four capabilities. <span>One growth system.</span></h1>
-        <p class="lead">
-          Strategy, creative, media, and follow-up work better when the same accountable partner
-          connects them.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn--primary" href="/ad-account-grader/">Grade my ads <span aria-hidden="true">→</span></a>
-          <a class="btn btn--secondary" href="/pricing/">Compare engagement levels</a>
-        </div>
+  <!-- STAY -->
+  <section class="story-hero" aria-labelledby="svc-hero-title">
+    <div class="container story-hero__inner">
+      <p class="home-kicker">Services</p>
+      <h1 id="svc-hero-title" class="story-hero__title">
+        The pieces only work when they’re connected.
+      </h1>
+      <p class="story-hero__sub">
+        <span>Ads, creative, the site, and follow-up are one system.</span>
+        <span>When they’re separate, spend leaks and leads go cold.</span>
+        <strong>Here’s how we connect them, and how you choose what you actually need.</strong>
+      </p>
+      <div class="home-cta">
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="services-hero">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
       </div>
-      <div class="service-orbit" role="img" aria-label="Four MaaxGen services connected in one continuous system">
-        <div class="service-orbit__core"><strong>Growth</strong><span>one plan</span></div>
-        {pillars.map((pillar) => (
-          <div class={`service-orbit__node service-orbit__node--${pillar.index}`}>
-            <span>{pillar.index}</span>
-            <strong>{pillar.title}</strong>
-          </div>
+    </div>
+  </section>
+
+  <!-- FEEL: four capabilities, each with its payoff -->
+  <section class="section" aria-labelledby="svc-caps-title">
+    <div class="container">
+      <h2 id="svc-caps-title" class="home-kicker">The four pieces</h2>
+      <ol class="svc-caps">
+        {capabilities.map((c, i) => (
+          <li class="svc-cap" data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="svc-cap__num" aria-hidden="true">0{i + 1}</span>
+            <h3>{c.title}</h3>
+            {c.lines.map((line) => <p>{line}</p>)}
+            <p class="svc-cap__therefore">
+              <span aria-hidden="true">→ </span>Therefore {c.therefore.charAt(0).toLowerCase() + c.therefore.slice(1)}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- FINISH: how it fits together -->
+  <section class="section svc-loop-section" aria-labelledby="svc-loop-title">
+    <div class="container">
+      <h2 id="svc-loop-title" class="home-h2" data-reveal>One loop, not four separate projects.</h2>
+      <ol class="svc-loop">
+        {loop.map((s, i) => (
+          <li data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="svc-loop__num" aria-hidden="true">{i + 1}</span>
+            <strong>{s.step}</strong>
+            <span>→ {s.result}</span>
+          </li>
+        ))}
+      </ol>
+      <p class="home-closer" data-reveal>
+        That’s the difference between a stack of vendors and one accountable partner.
+      </p>
+    </div>
+  </section>
+
+  <!-- FEEL: how you sell -->
+  <section class="section" aria-labelledby="svc-sell-title">
+    <div class="container">
+      <h2 id="svc-sell-title" class="home-h2" data-reveal>Built for how you actually sell</h2>
+      <div class="svc-sell">
+        {audiences.map((a, i) => (
+          <article class="svc-sell__col" data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <h3>{a.title}</h3>
+            <p class="svc-sell__who">{a.who}</p>
+            <p><strong>Focus:</strong> {a.focus}</p>
+          </article>
         ))}
       </div>
     </div>
   </section>
 
-  <div class="growth-chain" aria-label="Connected service outcomes">
-    <div class="container growth-chain__inner">
-      <span>Find the priority</span><i aria-hidden="true">→</i>
-      <span>Build the message</span><i aria-hidden="true">→</i>
-      <span>Create demand</span><i aria-hidden="true">→</i>
-      <span>Convert the interest</span>
-    </div>
-  </div>
-
-  <section class="section service-system-section">
-    <div class="container service-system-layout">
-      <div class="service-system-intro" data-reveal>
-        <p class="eyebrow">What we connect</p>
-        <h2>Open any capability. See how it supports the whole.</h2>
-        <p>
-          You do not need four disconnected vendors. You need the right work happening in the
-          right order.
-        </p>
-      </div>
-      <div class="service-accordions">
-        {pillars.map((pillar, index) => (
-          <details class="service-accordion" open={index === 0} data-reveal>
-            <summary>
-              <span>{pillar.index}</span>
-              <div>
-                <strong>{pillar.title}</strong>
-                <small>{pillar.outcome}</small>
-              </div>
-            </summary>
-            <div class="service-accordion__body">
-              <p>{pillar.detail}</p>
-              <ul>
-                {pillar.items.map((item) => <li>{item}</li>)}
-              </ul>
+  <!-- FINISH: first 90 days -->
+  <section class="section svc-days-section" aria-labelledby="svc-days-title">
+    <div class="container home-narrow">
+      <h2 id="svc-days-title" class="home-h2" data-reveal>What the first 90 days look like</h2>
+      <ol class="svc-days">
+        {phases.map((p, i) => (
+          <li data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="svc-days__when">{p.days}</span>
+            <div>
+              <strong>{p.name}</strong>
+              <span>{p.detail}</span>
             </div>
-          </details>
+          </li>
         ))}
+      </ol>
+      <p class="home-closer" data-reveal>
+        You get a clear plan with pricing before anything starts. No long contract required to
+        begin.
+      </p>
+      <div class="home-cta home-cta--final" data-reveal>
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="services-90-days">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
       </div>
     </div>
   </section>
 
-  <section class="section lead-loop-section">
-    <div class="container">
-      <div class="lead-loop-heading" data-reveal>
-        <div>
-          <p class="eyebrow">Lead to learning loop</p>
-          <h2>Every inquiry should make the next campaign smarter.</h2>
-        </div>
-        <p>
-          The real advantage is not one campaign. It is a system that remembers what turned
-          attention into revenue.
+  <!-- SEND: pick what you need -->
+  <section class="section svc-pick-section" aria-labelledby="svc-pick-title">
+    <div class="container home-narrow">
+      <p class="home-kicker">Pick the pieces that close the gaps</p>
+      <h2 id="svc-pick-title" class="home-h2" data-reveal>Not sure where to start?</h2>
+      <p class="svc-pick__body" data-reveal>
+        Add the capabilities that match your biggest gaps. We’ll turn your shortlist into one
+        custom plan with pricing and the first 30 days.
+      </p>
+
+      <ul class="svc-pick" data-reveal>
+        <li class="svc-pick__row svc-pick__row--included">
+          <div>
+            <strong>Strategy</strong>
+            <span>Comes with every plan.</span>
+          </div>
+          <span class="svc-pick__badge">Included</span>
+        </li>
+        {pickGroups.map((g) => (
+          <li class="svc-pick__row">
+            <div>
+              <strong>{g.title}</strong>
+              <span>{g.names}</span>
+            </div>
+            <button
+              type="button"
+              class="svc-pick__toggle"
+              data-shortlist-add-many={g.ids.join(",")}
+              data-label-add="Add"
+              data-label-remove="Added"
+              aria-pressed="false"
+              aria-label={`Add ${g.title} to your shortlist`}
+            >
+              <span aria-hidden="true" class="svc-pick__icon"></span>
+              <span data-shortlist-label>Add</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div class="home-cta home-cta--final">
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="services-pick">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
+        <p class="home-cta__micro">
+          <span data-shortlist-empty>Nothing picked? Send it anyway. We’ll tell you where to start.</span>
+          <span data-shortlist-filled hidden><span data-shortlist-count>0</span> services on your shortlist.</span>
         </p>
       </div>
-      <ol class="lead-loop">
-        {leadJourney.map((stage, index) => (
-          <li data-reveal style={`--reveal-delay: ${index * 0.08}s`}>
-            <span>0{index + 1}</span>
-            <p>{stage.when}</p>
-            <h3>{stage.title}</h3>
-            <small>{stage.detail}</small>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
-
-  <section class="section audience-paths-section">
-    <div class="container">
-      <div class="section-heading section-heading--wide" data-reveal>
-        <p class="eyebrow">Built around how customers buy</p>
-        <h2>Local urgency and e-commerce consideration need different plays.</h2>
-      </div>
-      <div class="audience-paths">
-        <article data-reveal>
-          <span class="audience-paths__number">01</span>
-          <p class="audience-paths__label">Local businesses</p>
-          <h3>Turn nearby demand into calls, appointments, and visits.</h3>
-          <p>Local search, reputation, offers, and fast follow-up work as one path.</p>
-          <ul>
-            <li>Home and automotive services</li>
-            <li>Health and personal care</li>
-            <li>Food and hospitality</li>
-          </ul>
-        </article>
-        <article data-reveal style="--reveal-delay: 0.1s">
-          <span class="audience-paths__number">02</span>
-          <p class="audience-paths__label">E-commerce</p>
-          <h3>Connect acquisition, merchandising, and retention.</h3>
-          <p>Campaign creative and landing experiences stay aligned with margin and inventory.</p>
-          <ul>
-            <li>Home goods and specialty products</li>
-            <li>Considered buying cycles</li>
-            <li>Catalog and retention growth</li>
-          </ul>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="section first-90-section">
-    <div class="container">
-      <div class="first-90-heading" data-reveal>
-        <p class="eyebrow">The first 90 days</p>
-        <h2>No mystery. No six-month discovery phase.</h2>
-        <p>We establish the truth, launch the priority, then improve what the market teaches us.</p>
-      </div>
-      <ol class="first-90-timeline">
-        {expectations.map((phase, index) => (
-          <li data-reveal style={`--reveal-delay: ${index * 0.08}s`}>
-            <div class="first-90-timeline__marker"><span>0{index + 1}</span></div>
-            <p>{phase.window}</p>
-            <h3>{phase.title}</h3>
-            <ul>{phase.items.map((item) => <li>{item}</li>)}</ul>
-          </li>
-        ))}
-      </ol>
-    </div>
-  </section>
-
-  <section class="home-final-cta">
-    <div class="container home-final-cta__inner" data-reveal>
-      <p>Not sure which capability comes first?</p>
-      <h2>Bring us the messy stack. We’ll map the next right move.</h2>
-      <a class="btn btn--primary" href="/contact/">Start the conversation <span aria-hidden="true">→</span></a>
     </div>
   </section>
 </BaseLayout>
