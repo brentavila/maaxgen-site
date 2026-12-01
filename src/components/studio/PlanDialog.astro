@@ -21,9 +21,9 @@ import PromoNote from "../promo/PromoNote.astro";
 
     <div class="plan-dialog__view" data-plan-form-view>
       <header class="plan-dialog__head">
-        <h2 id="plan-dialog-title" class="plan-dialog__title" tabindex="-1">Get a plan for your shortlist</h2>
+        <h2 id="plan-dialog-title" class="plan-dialog__title" tabindex="-1">Get your custom plan &amp; pricing</h2>
         <p id="plan-dialog-desc" class="plan-dialog__promise">
-          Tell us where to send it. Typical response: within one business day.
+          We’ll show you the exact gaps and what it costs to close them. Typical reply: within one business day.
         </p>
       </header>
 
@@ -33,8 +33,8 @@ import PromoNote from "../promo/PromoNote.astro";
           <div class="shortlist-chips" data-shortlist-chips></div>
         </div>
         <p class="plan-dialog__empty" data-shortlist-empty tabindex="-1">
-          Nothing shortlisted yet. You can still send the form and we will recommend where to
-          start, or <a href="/#studio" data-plan-close>browse the services</a>.
+          Nothing picked yet? That’s fine. Tell us what feels broken and we’ll recommend where
+          to start, or <a href="/#studio" data-plan-close>pick the services</a> first.
         </p>
       </div>
 
@@ -63,11 +63,11 @@ import PromoNote from "../promo/PromoNote.astro";
           name="message"
           rows="2"
           maxlength="1000"
-          placeholder="Goals, timeline, or what you want off your plate"></textarea>
+          placeholder="What’s leaking? Slow follow-up, wasted ad spend, a site that doesn’t convert…"></textarea>
 
         <PromoNote />
         <button type="submit" class="btn btn--primary plan-dialog__submit">
-          Send my shortlist <span aria-hidden="true">→</span>
+          Get Custom Plan &amp; Pricing <span aria-hidden="true">→</span>
         </button>
         <p class="form-status" id="plan-form-status" role="alert" hidden></p>
         <p class="form-legal plan-dialog__legal">
@@ -84,14 +84,13 @@ import PromoNote from "../promo/PromoNote.astro";
 
     <div class="plan-dialog__success" data-plan-success tabindex="-1" role="status" hidden>
       <span class="plan-dialog__tick" aria-hidden="true">✓</span>
-      <h2 class="plan-dialog__title">We have your shortlist.</h2>
+      <h2 class="plan-dialog__title">Got it. Your plan is in the works.</h2>
       <p>
-        We will review it alongside your business and reply with a recommended place to start.
-        Typical response: within one business day.
+        We’ll look at your business, map the gaps, and send a custom plan with clear pricing and
+        the first 30 days. Typical reply: within one business day.
       </p>
       <div class="plan-dialog__success-actions">
-        <a class="btn btn--primary" href="/ad-account-grader/" data-track-cta="plan-success-grader">Grade my ads while you wait</a>
-        <button type="button" class="btn btn--secondary" data-plan-close>Close</button>
+        <button type="button" class="btn btn--primary" data-plan-close>Close</button>
       </div>
     </div>
   </div>

@@ -1,0 +1,281 @@
+/* Homepage story (src/pages/index.astro). Short lines, one CTA, mobile first. */
+
+.home-narrow {
+  max-width: 46rem;
+}
+
+.home-kicker {
+  margin: 0 0 1.25rem;
+  color: var(--color-brand);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.home-h2 {
+  margin: 0 0 2rem;
+  font-size: clamp(1.75rem, 4.2vw, 2.6rem);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.home-closer {
+  margin: 2.25rem 0 0;
+  color: var(--color-fg);
+  font-size: clamp(1.15rem, 2.2vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.story-hero {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(3rem, 9vw, 7rem) clamp(3rem, 7vw, 5.5rem);
+  background:
+    radial-gradient(48rem 30rem at 0% 0%, oklch(0.95 0.032 78 / 0.9), transparent 70%),
+    radial-gradient(52rem 34rem at 100% 0%, oklch(0.945 0.035 238 / 0.9), transparent 70%),
+    oklch(0.985 0.008 90);
+}
+
+.story-hero__inner {
+  max-width: 52rem;
+}
+
+.story-hero__title {
+  margin: 0 0 1.5rem;
+  font-size: clamp(2.1rem, 6vw, 3.75rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.story-hero__sub {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 38rem;
+  margin: 0 0 2rem;
+  color: var(--color-muted);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  line-height: 1.5;
+}
+
+.story-hero__sub strong {
+  color: var(--color-fg);
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ CTA */
+
+.home-cta {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.home-cta__btn {
+  min-height: 3.25rem;
+  padding-inline: 1.5rem;
+  font-size: 1.05rem;
+}
+
+.home-cta__micro {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.home-cta--final {
+  margin-top: 3rem;
+}
+
+/* -------------------------------------------------------------- problem */
+
+.home-problem__list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-problem__list li {
+  padding: 1.25rem 1.35rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.home-problem__label {
+  display: block;
+  margin-bottom: 0.4rem;
+  color: var(--color-slate);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.home-problem__list p {
+  margin: 0;
+  font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+  line-height: 1.5;
+}
+
+/* --------------------------------------------------------- what changes */
+
+.home-change {
+  background: var(--color-surface);
+  border-block: 1px solid var(--color-border);
+}
+
+.home-change__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-change__list li {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.15rem 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: clamp(1.05rem, 1.8vw, 1.15rem);
+  line-height: 1.45;
+}
+
+.home-change__arrow {
+  display: none;
+  color: var(--color-brand);
+}
+
+.home-change__result {
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+.home-change__result::before {
+  content: "→ ";
+}
+
+@media (min-width: 48rem) {
+  .home-change__list li {
+    grid-template-columns: minmax(0, 1.35fr) auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1rem;
+  }
+
+  .home-change__arrow {
+    display: inline;
+  }
+
+  .home-change__result::before {
+    content: none;
+  }
+}
+
+/* ------------------------------------------------------- fit + founder */
+
+.home-fit__list {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-fit__list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  font-size: clamp(1.05rem, 1.8vw, 1.2rem);
+  line-height: 1.45;
+}
+
+.home-fit__tick {
+  flex: none;
+  color: var(--color-brand);
+  font-weight: 800;
+}
+
+.home-founder {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.home-founder__photo {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.home-founder__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.home-founder p {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.home-founder__sign {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.home-share {
+  margin: 2.5rem 0 0;
+}
+
+.home-share blockquote {
+  margin: 0;
+}
+
+.home-share blockquote p {
+  margin: 0;
+  color: var(--color-fg);
+  font-size: clamp(1.35rem, 3vw, 1.85rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.home-share figcaption {
+  margin-top: 0.6rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+/* ---------------------------------------------------------------- phone */
+
+@media (max-width: 39.99rem) {
+  .home-cta {
+    justify-items: stretch;
+  }
+
+  .home-cta__btn {
+    justify-content: center;
+    width: 100%;
+  }
+}

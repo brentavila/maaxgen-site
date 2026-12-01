@@ -15,7 +15,7 @@ const searchText = (s: (typeof services)[number]) =>
   [s.name, s.tagline, catLabel(s.category), ...s.keywords].join(" ").toLowerCase();
 ---
 
-<section id="studio" class="studio" data-studio data-view="stack" aria-label="MaaxGen services">
+<section id="studio" class="studio" data-studio data-view="stack" aria-labelledby="studio-title">
   <div class="studio__wash" aria-hidden="true"></div>
 
   <div class="container studio__inner">
@@ -71,27 +71,27 @@ const searchText = (s: (typeof services)[number]) =>
     </div>
 
     <div class="studio__stage" data-studio-stage>
-      <!-- Headline -->
+      <!-- Headline: the "how the plan works" step of the homepage story -->
       <header class="studio-intro">
-        <p class="studio-intro__kicker">12 services. One accountable partner.</p>
-        <h1 class="studio-intro__title">
-          <span class="studio-intro__line1">Everything your growth needs.</span>
-          <span class="studio-intro__line2">Pick where to start.</span>
-        </h1>
+        <p class="studio-intro__kicker">Pick the pieces that close the gaps</p>
+        <h2 class="studio-intro__title" id="studio-title">
+          <span class="studio-intro__line1">Tell us what’s leaking.</span>
+          <span class="studio-intro__line2">We’ll build the plan.</span>
+        </h2>
         <div class="studio-intro__more">
           <p class="studio-intro__lead">
-            Browse what MaaxGen runs for local and e-commerce businesses. Open any card for the
-            detail, save the ones you want, and we will turn your shortlist into a plan.
+            Pick the services that match the gaps. We turn that into a custom plan with clear
+            pricing and the first 30 days.
           </p>
           <div class="studio-intro__ctas">
-            <a class="btn btn--primary studio-btn-primary" href="/ad-account-grader/" data-track-cta="studio-primary">
-              Grade my ads <span aria-hidden="true">→</span>
+            <a class="btn btn--primary studio-btn-primary" href="/contact/" data-plan-open data-track-cta="home-plan">
+              Get Custom Plan &amp; Pricing <span aria-hidden="true">→</span>
             </a>
-            <a class="studio-btn-ghost" href="#studio" data-studio-show-grid>See all 12 services</a>
+            <a class="studio-btn-ghost" href="#studio" data-studio-show-grid>See all {total} services</a>
           </div>
           <p class="studio-intro__note">
             <span aria-hidden="true"></span>
-            Free two-minute diagnostic. No ad account login required.
+            No generic proposal. No obligation to start.
           </p>
         </div>
       </header>
@@ -309,7 +309,7 @@ const searchText = (s: (typeof services)[number]) =>
                   </span>
                 </p>
                 <button type="button" class="studio-plan__go" data-plan-open>
-                  Get my plan <span aria-hidden="true">→</span>
+                  Get Custom Plan &amp; Pricing <span aria-hidden="true">→</span>
                 </button>
               </div>
             </div>
@@ -320,11 +320,11 @@ const searchText = (s: (typeof services)[number]) =>
       <!-- Grid CTA -->
       <div class="studio-gridcta">
         <p class="studio-gridcta__empty" data-shortlist-empty>
-          Tap <span class="studio-gridcta__plus" aria-hidden="true">+</span> on anything that interests you. We will turn your picks into one plan.
+          Tap <span class="studio-gridcta__plus" aria-hidden="true">+</span> on anything that interests you. We turn your picks into one plan with pricing.
         </p>
         <button type="button" class="studio-gridcta__btn" data-shortlist-filled data-plan-open hidden>
           <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.6 8.4 2.9 2.8 5.9-6.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-          <span>Get a plan for your <span data-shortlist-count>0</span> <span data-studio-plural>services</span></span>
+          <span>Get Custom Plan &amp; Pricing: <span data-shortlist-count>0</span> <span data-studio-plural>services</span></span>
         </button>
       </div>
     </div>

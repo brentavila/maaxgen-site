@@ -1,337 +1,168 @@
 ---
+/**
+ * Homepage: a short story in five beats.
+ * Stop (hero) → Stay (the gap and who is asking) → Feel (the owner's day)
+ * → Finish (what changes, then the plan) → Send (who it's for, a line to repeat).
+ * One CTA throughout: "Get Custom Plan & Pricing", which opens the plan dialog
+ * (PlanDialog.astro, mounted in BaseLayout). Without JS the links fall back to /contact/.
+ */
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ServiceStudio from "../components/studio/ServiceStudio.astro";
-import PromoBand from "../components/promo/PromoBand.astro";
-import FounderBand from "../components/founder/FounderBand.astro";
-import { getCollection } from "astro:content";
+import FounderImage from "../components/founder/FounderImage.astro";
+import { getFounderImage } from "../components/founder/founder-assets";
+import "../styles/home.css";
 
-const proofStories = (await getCollection("caseStudies"))
-  .sort((a, b) => Number(b.data.featured) - Number(a.data.featured))
-  .slice(0, 2);
+const CTA_LABEL = "Get Custom Plan & Pricing";
 
-const growthLeaks = [
+const problems = [
   {
-    id: "follow-up",
-    shortLabel: "Slow follow-up",
-    title: "Good leads go cold while your team is busy.",
-    problem:
-      "A customer calls, fills out a form, or starts a checkout. Then they wait. The next business to respond gets the opportunity.",
-    fix:
-      "Instant replies, missed-call text back, and clear pipeline reminders keep every inquiry moving.",
-    steps: ["New inquiry", "Instant response", "Booked next step"],
+    label: "The ad report",
+    text: "You check the ads and see clicks. You still don’t know which ones became real customers.",
   },
   {
-    id: "website",
-    shortLabel: "Weak conversion",
-    title: "Your website gets attention, but not enough action.",
-    problem:
-      "The ad earns the click, then vague copy and a buried next step make the visitor work too hard.",
-    fix:
-      "We align the message, offer, and landing page so the path from interest to action feels obvious.",
-    steps: ["Relevant ad", "Matched landing page", "Clear action"],
+    label: "The lead that waited",
+    text: "A lead comes in. You’re with a customer or on a job, so it sits. By the time you reply, they’ve moved on.",
   },
   {
-    id: "systems",
-    shortLabel: "Disconnected tools",
-    title: "Your tools create more work than they remove.",
-    problem:
-      "Campaigns, customer data, and AI tools live in separate places. Your team spends time moving information instead of using it.",
-    fix:
-      "We connect the useful pieces, remove the noise, and document workflows your team can trust.",
-    steps: ["Clean inputs", "Connected workflow", "Useful output"],
+    label: "The tool pile",
+    text: "You have a website, some ads, and a few tools. They don’t talk to each other, so you’re always guessing what to fix next.",
   },
 ];
 
-const fitSignals = [
+const changes = [
+  { fix: "Ads only run toward people ready to buy.", result: "Less wasted spend." },
   {
-    title: "You want the why, not just the report.",
-    body: "Every recommendation comes with the reasoning, the expected outcome, and the next decision.",
+    fix: "The page matches the ad and makes the next step obvious.",
+    result: "More clicks become conversations.",
   },
-  {
-    title: "You care about revenue, not applause.",
-    body: "Qualified leads, acquisition cost, conversion rate, and return matter more than vanity metrics.",
-  },
-  {
-    title: "You are building for the long term.",
-    body: "You want a partner who learns the business and makes every campaign smarter than the last.",
-  },
-  {
-    title: "You choose fit and accountability over the lowest bid.",
-    body: "You value clear ownership, honest answers, and work that does not need to be rebuilt twice.",
-  },
+  { fix: "Follow-up happens right away.", result: "Good leads stop dying in the inbox." },
 ];
+
+const fit = [
+  "You care about actual customers more than dashboards.",
+  "You’re tired of rebuilding campaigns or chasing freelancers.",
+  "You want one accountable partner who learns the business.",
+];
+
+const office = getFounderImage("founder-office");
 ---
 
 <BaseLayout
   title="MaaxGen"
-  description="One agency partner connecting strategy, creative, advertising, and follow-up into a growth system for local and e-commerce businesses."
+  description="Most small business owners are paying for traffic that never turns into money. MaaxGen connects your ads, website, and follow-up, then shows you a custom plan with clear pricing."
 >
-  <ServiceStudio />
-
-  <div class="growth-chain" aria-label="The MaaxGen growth process">
-    <div class="container growth-chain__inner">
-      <span>Clear strategy</span>
-      <i aria-hidden="true">→</i>
-      <span>Stronger creative</span>
-      <i aria-hidden="true">→</i>
-      <span>Smarter media</span>
-      <i aria-hidden="true">→</i>
-      <span>Faster follow-up</span>
-    </div>
-  </div>
-
-  <PromoBand />
-
-  <section class="section grader-promo-section">
-    <div class="container grader-promo">
-      <div class="grader-promo__copy" data-reveal>
-        <p class="eyebrow">Free ad account grader</p>
-        <h2>Find the weak point before you spend another dollar.</h2>
-        <p class="lead">
-          No dashboards, spreadsheets, or ROAS math. Answer five questions you already know and
-          get a practical grade for the system around your ads.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn--primary" href="/ad-account-grader/">
-            Grade my ads <span aria-hidden="true">→</span>
-          </a>
-          <span class="grader-promo__time">Two minutes. Results shown immediately.</span>
-        </div>
-      </div>
-
-      <div class="grader-promo__readout" data-reveal aria-label="What the ad account grader checks">
-        <div class="grader-promo__readout-head">
-          <span>Account diagnostic</span>
-          <strong>No login required</strong>
-        </div>
-        <ol>
-          <li><span>01</span><div><strong>Measurement</strong><small>Can spend be connected to a real outcome?</small></div></li>
-          <li><span>02</span><div><strong>Ownership</strong><small>Does someone make informed changes each week?</small></div></li>
-          <li><span>03</span><div><strong>Optimization readiness</strong><small>Is there enough signal to know what to fix next?</small></div></li>
-        </ol>
-        <p>Get a letter grade, an industry-specific benchmark, and three next moves.</p>
-      </div>
-    </div>
-  </section>
-
-  <section class="section leak-explorer-section">
-    <div class="container">
-      <div class="section-heading section-heading--wide" data-reveal>
-        <p class="eyebrow">Find the leak</p>
-        <h2>Where is growth slipping through?</h2>
-        <p class="lead">
-          Choose the problem that feels most familiar. We will show you what a connected fix looks
-          like.
-        </p>
-      </div>
-
-      <div class="leak-explorer" data-leak-explorer data-reveal>
-        <div class="leak-explorer__tabs" role="tablist" aria-label="Common growth problems">
-          {growthLeaks.map((leak, index) => (
-            <button
-              type="button"
-              role="tab"
-              id={`tab-${leak.id}`}
-              aria-controls={`panel-${leak.id}`}
-              aria-selected={index === 0 ? "true" : "false"}
-              tabindex={index === 0 ? 0 : -1}
-              data-leak-tab
-            >
-              <span>0{index + 1}</span>
-              {leak.shortLabel}
-            </button>
-          ))}
-        </div>
-
-        <div class="leak-explorer__panels">
-          {growthLeaks.map((leak, index) => (
-            <article
-              class="leak-panel"
-              id={`panel-${leak.id}`}
-              role="tabpanel"
-              aria-labelledby={`tab-${leak.id}`}
-              hidden={index !== 0}
-              data-leak-panel
-            >
-              <div class="leak-panel__copy">
-                <p class="leak-panel__signal">What is happening</p>
-                <h3>{leak.title}</h3>
-                <p>{leak.problem}</p>
-                <div class="leak-panel__fix">
-                  <strong>The connected fix</strong>
-                  <p>{leak.fix}</p>
-                </div>
-              </div>
-              <ol class="leak-flow" aria-label={`Connected solution for ${leak.shortLabel}`}>
-                {leak.steps.map((step, stepIndex) => (
-                  <li>
-                    <span>0{stepIndex + 1}</span>
-                    <strong>{step}</strong>
-                  </li>
-                ))}
-              </ol>
-            </article>
-          ))}
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section system-comparison-section">
-    <div class="container comparison-heading" data-reveal>
-      <div>
-        <p class="eyebrow">Drag to compare</p>
-        <h2>From scattered effort to one connected engine.</h2>
-      </div>
-      <p>
-        The work does not disappear. The friction does. Move the slider to see what changes when
-        one partner owns the whole path.
+  <!-- STOP -->
+  <section class="story-hero" aria-labelledby="story-hero-title">
+    <div class="container story-hero__inner">
+      <p class="home-kicker">For local and e-commerce business owners</p>
+      <h1 id="story-hero-title" class="story-hero__title">
+        Most small business owners are paying for traffic that never turns into money.
+      </h1>
+      <p class="story-hero__sub">
+        <span>Ads run. The site exists. Follow-up happens sometimes.</span>
+        <span>Nothing is connected, so spend leaks and good leads go cold.</span>
+        <strong>One partner can fix that.</strong>
       </p>
-    </div>
-
-    <div class="system-comparison" data-system-comparison data-reveal style="--split: 50%">
-      <div class="system-comparison__scene system-comparison__scene--connected">
-        <p class="comparison-label">Connected</p>
-        <div class="comparison-system comparison-system--connected">
-          <div><span>Strategy</span><small>one priority</small></div>
-          <div><span>Creative</span><small>one message</small></div>
-          <div><span>Media</span><small>one campaign plan</small></div>
-          <div><span>Follow-up</span><small>one customer path</small></div>
-        </div>
-        <p class="comparison-result">Clear ownership. Faster learning. Better decisions.</p>
+      <div class="home-cta">
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="story-hero">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
+        <p class="home-cta__micro">We’ll show you the exact gaps and what it costs to close them.</p>
       </div>
-
-      <div class="system-comparison__scene system-comparison__scene--scattered">
-        <p class="comparison-label">Scattered</p>
-        <div class="comparison-system comparison-system--scattered">
-          <div><span>Freelancer</span><small>waiting on copy</small></div>
-          <div><span>Ad vendor</span><small>optimizing clicks</small></div>
-          <div><span>Website</span><small>different message</small></div>
-          <div><span>CRM</span><small>leads sitting cold</small></div>
-        </div>
-        <p class="comparison-result">More handoffs. Slower answers. Nobody owns the outcome.</p>
-      </div>
-
-      <div class="system-comparison__divider" aria-hidden="true">
-        <span>↔</span>
-      </div>
-      <label class="sr-only" for="system-comparison-range">
-        Compare scattered and connected marketing systems
-      </label>
-      <input
-        id="system-comparison-range"
-        class="system-comparison__range"
-        type="range"
-        min="12"
-        max="88"
-        value="50"
-        data-comparison-range
-      />
     </div>
   </section>
 
-  <section class="section fit-section">
-    <div class="container fit-layout">
-      <div class="fit-statement" data-reveal>
-        <p class="eyebrow">A better working relationship</p>
-        <h2>You will probably enjoy working with us if...</h2>
-        <p>
-          You want a marketing partner who can think, execute, explain, and own the result.
-        </p>
-        <a href="/about/">Meet MaaxGen <span aria-hidden="true">→</span></a>
-      </div>
-      <ol class="fit-signals">
-        {fitSignals.map((signal, index) => (
-          <li data-reveal style={`--reveal-delay: ${index * 0.07}s`}>
-            <span>0{index + 1}</span>
-            <div>
-              <h3>{signal.title}</h3>
-              <p>{signal.body}</p>
-            </div>
+  <!-- STAY / FEEL -->
+  <section class="section home-problem" aria-labelledby="home-problem-title">
+    <div class="container home-narrow">
+      <h2 class="home-kicker" id="home-problem-title">Sound familiar?</h2>
+      <ol class="home-problem__list">
+        {problems.map((p, i) => (
+          <li data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="home-problem__label">{p.label}</span>
+            <p>{p.text}</p>
           </li>
         ))}
       </ol>
+      <p class="home-closer" data-reveal>
+        That is why it feels like you’re working harder for less predictable revenue.
+      </p>
     </div>
   </section>
 
-  <FounderBand />
-
-  <section class="section proof-section">
-    <div class="container">
-      <div class="proof-section__heading" data-reveal>
-        <div>
-          <p class="eyebrow">Example engagements</p>
-          <h2>See how the system comes together.</h2>
-        </div>
-        <a class="btn btn--secondary" href="/case-studies/">Explore the examples</a>
-      </div>
-      <div class="proof-stories">
-        {proofStories.map((study, index) => (
-          <a
-            class="proof-story"
-            href={`/case-studies/${study.id}/`}
-            data-reveal
-            style={`--reveal-delay: ${index * 0.1}s`}
-          >
-            <span class="proof-story__type">
-              Example: {study.data.industry === "local" ? "Local business" : "E-commerce"}
-            </span>
-            <h3>{study.data.title}</h3>
-            <p>{study.data.outcome}</p>
-            <span class="proof-story__link">Read the story <i aria-hidden="true">→</i></span>
-          </a>
+  <!-- FINISH: what changes -->
+  <section class="section home-change" aria-labelledby="home-change-title">
+    <div class="container home-narrow">
+      <p class="home-kicker">So, what changes?</p>
+      <h2 id="home-change-title" class="home-h2" data-reveal>
+        Connect the pieces. The leaks get smaller.
+      </h2>
+      <ul class="home-change__list">
+        {changes.map((c, i) => (
+          <li data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="home-change__fix">{c.fix}</span>
+            <span class="home-change__arrow" aria-hidden="true">→</span>
+            <strong class="home-change__result">{c.result}</strong>
+          </li>
         ))}
-      </div>
+      </ul>
+      <p class="home-closer" data-reveal>
+        You get plain-language reporting on leads and sales. And one person who owns the result
+        instead of a pile of separate vendors.
+      </p>
     </div>
   </section>
 
-  <section class="home-final-cta">
-    <div class="container home-final-cta__inner" data-reveal>
-      <p>Ready for fewer moving parts?</p>
-      <h2>Let’s turn your marketing into one accountable growth engine.</h2>
-      <a class="btn btn--primary" href="/contact/">Book a strategy call <span aria-hidden="true">→</span></a>
+  <!-- FINISH: the plan (service studio, framed as picking the pieces) -->
+  <ServiceStudio />
+
+  <!-- SEND -->
+  <section class="section home-fit" aria-labelledby="home-fit-title">
+    <div class="container home-narrow">
+      <h2 id="home-fit-title" class="home-h2" data-reveal>
+        For owners who want revenue, not more moving parts.
+      </h2>
+      <ul class="home-fit__list">
+        {fit.map((line, i) => (
+          <li data-reveal style={`--reveal-delay: ${i * 0.06}s`}>
+            <span class="home-fit__tick" aria-hidden="true">✓</span>
+            {line}
+          </li>
+        ))}
+      </ul>
+
+      <div class="home-founder" data-reveal>
+        {office && (
+          <div class="home-founder__photo">
+            <FounderImage
+              src={office}
+              alt="Brent, founder of MaaxGen, at his desk"
+              widths={[160, 240, 320]}
+              sizes="5rem"
+              position="50% 30%"
+            />
+          </div>
+        )}
+        <p>
+          I’m Brent. I run MaaxGen. We work with local businesses and e-commerce owners on
+          exactly this.
+          <span class="home-founder__sign">Brent A., Founder</span>
+        </p>
+      </div>
+
+      <figure class="home-share" data-reveal>
+        <blockquote>
+          <p>“I finally got a clear plan instead of another stack of disconnected tools.”</p>
+        </blockquote>
+        <figcaption>That’s the goal. Say it to the next owner who asks.</figcaption>
+      </figure>
+
+      <div class="home-cta home-cta--final" data-reveal>
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="home-final">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
+        <p class="home-cta__micro">We’ll show you the exact gaps and what it costs to close them.</p>
+      </div>
     </div>
   </section>
 </BaseLayout>
-
-<script>
-  document.querySelectorAll<HTMLElement>("[data-leak-explorer]").forEach((explorer) => {
-    const tabs = Array.from(explorer.querySelectorAll<HTMLButtonElement>("[data-leak-tab]"));
-    const panels = Array.from(explorer.querySelectorAll<HTMLElement>("[data-leak-panel]"));
-
-    const activate = (tab: HTMLButtonElement) => {
-      const panelId = tab.getAttribute("aria-controls");
-
-      tabs.forEach((item) => {
-        const selected = item === tab;
-        item.setAttribute("aria-selected", String(selected));
-        item.tabIndex = selected ? 0 : -1;
-      });
-
-      panels.forEach((panel) => {
-        panel.hidden = panel.id !== panelId;
-      });
-    };
-
-    tabs.forEach((tab, index) => {
-      tab.addEventListener("click", () => activate(tab));
-      tab.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        const direction = event.key === "ArrowRight" ? 1 : -1;
-        const next = tabs[(index + direction + tabs.length) % tabs.length];
-        activate(next);
-        next.focus();
-      });
-    });
-  });
-
-  document.querySelectorAll<HTMLElement>("[data-system-comparison]").forEach((comparison) => {
-    const range = comparison.querySelector<HTMLInputElement>("[data-comparison-range]");
-    if (!range) return;
-
-    const update = () => comparison.style.setProperty("--split", `${range.value}%`);
-    range.addEventListener("input", update);
-    update();
-  });
-</script>
