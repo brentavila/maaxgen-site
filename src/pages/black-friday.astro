@@ -48,8 +48,8 @@ const steps = [
 <BaseLayout
   title="Black Friday and Cyber Monday Offer"
   description={over ? "The MaaxGen Black Friday and Cyber Monday offer has ended." : PROMO.copy.metaDescription}
-  ctaHref={active ? "#claim" : "/ad-account-grader/"}
-  ctaLabel={active ? PROMO.cta.claim : PROMO.cta.alt}
+  ctaHref={active ? "#claim" : "/contact/"}
+  ctaLabel={active ? PROMO.cta.claim : "Get Custom Plan & Pricing"}
 >
   {!over && <div data-promo-when="active" {...buildOff("active")}>
     <section class="promo promo-hero" aria-labelledby="promo-hero-title">
@@ -325,12 +325,12 @@ const steps = [
 
   initPromo();
 
-  // The header button follows the live state: the form while the offer runs, the grader after.
+  // The header button follows the live state: the form while the offer runs, contact after.
   const syncHeaderCta = (active: boolean) => {
     const cta = document.querySelector<HTMLAnchorElement>(".site-header__cta");
     if (!cta) return;
-    cta.setAttribute("href", active ? "#claim" : "/ad-account-grader/");
-    cta.textContent = active ? PROMO.cta.claim : PROMO.cta.alt;
+    cta.setAttribute("href", active ? "#claim" : "/contact/");
+    cta.textContent = active ? PROMO.cta.claim : "Get Custom Plan & Pricing";
   };
   syncHeaderCta(promoActiveNow());
   document.addEventListener(PROMO_CHANGE_EVENT, (event) => {

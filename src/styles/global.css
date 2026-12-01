@@ -616,7 +616,11 @@ p { margin: 0 0 1rem; }
     align-items: center;
     padding: 0.4rem 0.85rem;
     font-size: 0.85rem;
-    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
 
   .js .menu-toggle {

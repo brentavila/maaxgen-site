@@ -11,17 +11,14 @@ interface Props {
 
 const {
   landing = false,
-  ctaHref = "/ad-account-grader/",
-  ctaLabel = "Grade my ads",
+  ctaHref = "/contact/",
+  ctaLabel = "Get Custom Plan & Pricing",
 } = Astro.props;
 
 const nav = [
   { href: "/", label: "Home" },
   { href: "/services/", label: "Services" },
   ...(industries.length > 0 ? [{ href: "/industries/", label: "Industries" }] : []),
-  { href: "/case-studies/", label: "Case studies" },
-  { href: "/ad-account-grader/", label: "Ad grader" },
-  { href: "/blog/", label: "Blog" },
   { href: "/contact/", label: "Contact" },
 ];
 
