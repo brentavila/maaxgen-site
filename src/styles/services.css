@@ -1,0 +1,295 @@
+/* Services page story (src/pages/services.astro). Builds on home.css. */
+
+/* ---------------------------------------------------------- capabilities */
+
+.svc-caps {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.svc-cap {
+  padding: 1.35rem 1.4rem 1.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.svc-cap__num {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: var(--color-muted);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.svc-cap h3 {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.25rem, 2.2vw, 1.45rem);
+}
+
+.svc-cap p {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.svc-cap .svc-cap__therefore {
+  margin-top: 0.9rem;
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+@media (min-width: 48rem) {
+  .svc-caps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+/* ------------------------------------------------------------------ loop */
+
+.svc-loop-section {
+  background: var(--color-surface);
+  border-block: 1px solid var(--color-border);
+}
+
+.svc-loop {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.svc-loop li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  column-gap: 0.85rem;
+  align-items: baseline;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-bg);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+
+.svc-loop__num {
+  grid-row: span 2;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--color-brand);
+  color: #fff;
+  font-weight: 800;
+}
+
+.svc-loop li > span:last-child {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+@media (min-width: 64rem) {
+  .svc-loop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .svc-loop li {
+    grid-template-columns: 1fr;
+    row-gap: 0.4rem;
+  }
+
+  .svc-loop__num {
+    grid-row: auto;
+    margin-bottom: 0.4rem;
+  }
+}
+
+/* ------------------------------------------------------------ how you sell */
+
+.svc-sell {
+  display: grid;
+  gap: 1rem;
+}
+
+.svc-sell__col {
+  padding: 1.35rem 1.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+
+.svc-sell__col h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.3rem;
+}
+
+.svc-sell__col p {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.svc-sell__who {
+  color: var(--color-muted);
+}
+
+@media (min-width: 48rem) {
+  .svc-sell {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+/* -------------------------------------------------------------- 90 days */
+
+.svc-days {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.svc-days li {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.1rem 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.svc-days__when {
+  color: var(--color-brand);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.svc-days li strong {
+  margin-right: 0.4rem;
+}
+
+.svc-days li div span {
+  color: var(--color-muted);
+}
+
+@media (min-width: 40rem) {
+  .svc-days li {
+    grid-template-columns: 8rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1rem;
+  }
+}
+
+/* ----------------------------------------------------------------- pick */
+
+.svc-pick-section {
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.svc-pick__body {
+  margin: -0.75rem 0 1.75rem;
+  color: var(--color-muted);
+  font-size: clamp(1.05rem, 1.8vw, 1.15rem);
+  line-height: 1.55;
+}
+
+.svc-pick {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.svc-pick__row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.95rem 1rem 0.95rem 1.15rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-bg);
+}
+
+.svc-pick__row > div {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.svc-pick__row strong {
+  font-size: 1.05rem;
+}
+
+.svc-pick__row > div span {
+  color: var(--color-muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.svc-pick__badge {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.svc-pick__toggle {
+  display: inline-flex;
+  flex: none;
+  gap: 0.4rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--color-brand);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-brand);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.svc-pick__toggle:hover {
+  background: oklch(0.95 0.03 240);
+}
+
+.svc-pick__toggle:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.svc-pick__icon::before {
+  content: "+";
+}
+
+.svc-pick__toggle.is-shortlisted {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.svc-pick__toggle.is-shortlisted .svc-pick__icon::before {
+  content: "✓";
+}
+
+/* Without JS the shortlist cannot work; the CTA still reaches /contact/. */
+html:not(.js) .svc-pick__toggle {
+  display: none;
+}
