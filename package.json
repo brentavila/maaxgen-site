@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "verify:gtm-ads": "node scripts/verify-gtm-ads.mjs"
+    "verify:gtm-ads": "node scripts/verify-gtm-ads.mjs",
+    "verify:lead-id": "node scripts/verify-lead-id.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^10.0.8",

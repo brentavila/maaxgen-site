@@ -18,6 +18,7 @@ import {
   type Touch,
 } from "./contract";
 import { readCookie, writeCookie } from "./cookies";
+import { isLeadId, newLeadId } from "./lead-id";
 
 const STORAGE_KEY = ATTRIBUTION_COOKIE;
 const SEEN_COOKIE = "mx_seen";
@@ -51,14 +52,16 @@ function fromBase64Url(value: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-function isState(v: unknown): v is AttributionState {
-  const s = v as AttributionState;
+type StoredState = Omit<AttributionState, "leadId"> & { leadId?: string };
+
+function isState(v: unknown): v is StoredState {
+  const s = v as StoredState;
   return Boolean(s && typeof s === "object" && s.first && s.last && typeof s.first.source === "string");
 }
 
 // --- storage ---------------------------------------------------------------
 
-function readStored(): AttributionState | null {
+function readStored(): StoredState | null {
   const cookie = readCookie(ATTRIBUTION_COOKIE);
   if (cookie) {
     try {
@@ -164,6 +167,36 @@ function hasCampaignSignal(t: Touch): boolean {
   return Object.keys(t.params).length > 0;
 }
 
+/**
+ * Pure first/last/sessions/leadId update. Exported for tests.
+ * `leadId` is minted once (first visit, or when an old cookie has none) and then reused.
+ */
+export function applyAttribution(
+  stored: StoredState | null,
+  touch: Touch,
+  ctx: { now: Date; lastSeenMs: number; sessionIdleMs?: number }
+): AttributionState {
+  const idle = ctx.sessionIdleMs ?? SESSION_IDLE_MS;
+  const newSession = !ctx.lastSeenMs || ctx.now.getTime() - ctx.lastSeenMs > idle;
+  const existingId = stored?.leadId;
+  const leadId = isLeadId(existingId) ? existingId.trim().toLowerCase() : newLeadId();
+
+  if (!stored) {
+    return { leadId, first: touch, last: touch, sessions: 1 };
+  }
+
+  const state: AttributionState = {
+    leadId,
+    first: stored.first,
+    last: stored.last,
+    sessions: stored.sessions || 0,
+  };
+  const nonDirectSessionStart = newSession && touch.source !== "(direct)";
+  if (hasCampaignSignal(touch) || nonDirectSessionStart) state.last = touch;
+  if (newSession) state.sessions = (state.sessions || 0) + 1;
+  return state;
+}
+
 /** The fbclid part of an _fbc value "fb.<sub>.<ms>.<fbclid>" (the fbclid itself may contain dots). */
 function fbclidFromFbc(fbc: string): string {
   const m = fbc.match(/^fb\.\d+\.\d+\.(.+)$/);
@@ -184,16 +217,11 @@ export function captureAttribution(): AttributionState {
   const now = new Date();
   const touch = touchFromUrl(location.href, document.referrer, now);
   const lastSeen = readLastSeen();
-  const newSession = !lastSeen || now.getTime() - lastSeen > SESSION_IDLE_MS;
 
-  let state = readStored();
-  if (!state) {
-    state = { first: touch, last: touch, sessions: 1 };
-  } else {
-    const nonDirectSessionStart = newSession && touch.source !== "(direct)";
-    if (hasCampaignSignal(touch) || nonDirectSessionStart) state.last = touch;
-    if (newSession) state.sessions = (state.sessions || 0) + 1;
-  }
+  const state = applyAttribution(readStored(), touch, {
+    now,
+    lastSeenMs: lastSeen,
+  });
 
   writeStored(state);
   writeLastSeen(now.getTime());
@@ -223,6 +251,6 @@ export function getAttribution(): AttributionState {
       referrer: "",
       at: new Date().toISOString(),
     };
-    return { first: touch, last: touch, sessions: 1 };
+    return { leadId: newLeadId(), first: touch, last: touch, sessions: 1 };
   }
 }
