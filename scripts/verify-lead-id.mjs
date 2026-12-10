@@ -292,10 +292,15 @@ ok(fetchCalls.length === 0, "missing env does not call fetch");
 
 const liveCalls = [];
 const liveFetch = async (url, init) => {
-  liveCalls.push({ url: String(url), method: init?.method || "GET", body: String(init?.body || "") });
+  liveCalls.push({
+    url: String(url),
+    method: init?.method || "GET",
+    body: String(init?.body || ""),
+    headers: init?.headers || {},
+  });
   const u = String(url);
-  if (u.includes("/rest/v1/lead") && (init?.method || "GET") === "POST") {
-    return new Response("", { status: 201 });
+  if (u.includes("/rest/v1/rpc/record_ops_lead") && (init?.method || "GET") === "POST") {
+    return new Response(JSON.stringify({ ok: true, lead_id: LEAD_ID, action: "inserted" }), { status: 200 });
   }
   if (u.includes("/insertAll")) {
     return new Response("{}", { status: 200 });
@@ -315,45 +320,49 @@ const live = await recordLeadWarehouse(validated.lead, crm, {
   log: () => {},
 });
 ok(live.supabase === "ok" && live.bigquery === "ok", "mocked warehouse writes succeed");
+const rpcCall = liveCalls.find((c) => c.url.includes("/rest/v1/rpc/record_ops_lead"));
+ok(Boolean(rpcCall) && rpcCall.method === "POST", "Supabase POST goes to /rest/v1/rpc/record_ops_lead");
+let rpcBody = {};
+try {
+  rpcBody = JSON.parse(rpcCall?.body || "{}");
+} catch {
+  rpcBody = {};
+}
+ok(rpcBody.p_lead?.lead_id === LEAD_ID, "RPC body is { p_lead: compacted OpsLeadRow } with lead_id");
+ok(rpcBody.p_lead?.client_id === MAAXGEN_CLIENT_ID, "RPC p_lead includes MaaxGen client_id");
+ok(rpcCall?.headers?.apikey === "secret", "RPC sends apikey header");
+ok(rpcCall?.headers?.Authorization === "Bearer secret", "RPC sends Authorization Bearer service_role");
+ok(rpcCall?.headers?.["Content-Type"] === "application/json", "RPC Content-Type is application/json");
 ok(
-  liveCalls.some((c) => c.url.includes("/rest/v1/lead") && c.method === "POST" && c.body.includes(LEAD_ID)),
-  "Supabase insert posts ops.lead with lead_id"
+  !("Accept-Profile" in (rpcCall?.headers || {})) && !("Content-Profile" in (rpcCall?.headers || {})),
+  "RPC does not send Accept-Profile or Content-Profile (ops stays off the Data API)"
 );
 ok(
   liveCalls.some((c) => c.url.includes("maaxgen-core") && c.url.includes("touchpoint") && c.url.includes("insertAll")),
   "BigQuery insertAll targets maaxgen-core.analytics.touchpoint"
 );
 ok(!liveCalls.some((c) => c.url.includes("oauth2.googleapis.com")), "injected token skips the Google OAuth HTTP call");
+ok(!liveCalls.some((c) => /\/rest\/v1\/lead(\?|$)/.test(c.url)), "no direct POST/PATCH to /rest/v1/lead");
 
-const conflictCalls = [];
-const conflictFetch = async (url, init) => {
-  const u = String(url);
-  const method = init?.method || "GET";
-  let status = 500;
-  if (u.includes("/rest/v1/lead") && method === "POST") status = 409;
-  else if (u.includes("/rest/v1/lead") && method === "PATCH") status = 204;
-  else if (u.includes("/insertAll")) status = 200;
-  conflictCalls.push({ url: u, method, status });
-  if (status === 409) return new Response("duplicate", { status });
-  if (status === 204) return new Response(null, { status });
-  if (status === 200) return new Response("{}", { status });
-  return new Response("no", { status });
-};
-const conflict = await recordLeadWarehouse(validated.lead, crm, {
+const rpcLogs = [];
+const rpcFail = await recordLeadWarehouse(validated.lead, crm, {
   dryRun: false,
   env: {
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_SERVICE_ROLE_KEY: "secret",
-    BQ_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com", private_key: "x" }),
   },
-  fetch: conflictFetch,
-  googleAccessToken: async () => "token",
-  log: () => {},
+  fetch: async (url) => {
+    if (String(url).includes("/rest/v1/rpc/record_ops_lead")) {
+      return new Response(JSON.stringify({ message: "invalid lead_id" }), { status: 400 });
+    }
+    return new Response("no", { status: 500 });
+  },
+  log: (msg) => rpcLogs.push(msg),
 });
-ok(conflict.supabase === "ok", "duplicate ops.lead is patched, not thrown");
+ok(rpcFail.supabase === "error" && rpcFail.bigquery === "skipped", "non-2xx RPC is reported as error, not thrown");
 ok(
-  conflictCalls.some((c) => c.method === "PATCH"),
-  "409 on insert follows up with PATCH of contact fields"
+  rpcLogs.some((m) => /record_ops_lead failed 400/.test(m)),
+  "non-2xx RPC response is logged"
 );
 
 const boom = await recordLeadWarehouse(validated.lead, crm, {
@@ -389,6 +398,16 @@ ok(!apiSrc.includes("https://graph.facebook.com") || apiSrc.includes("capiUrl"),
 
 const contractSrc = readFileSync(join(root, "src/lib/tracking/contract.ts"), "utf8");
 ok(contractSrc.includes('"lead_id"') && contractSrc.includes('"google_click_id"'), "contract.ts lists the new CRM keys");
+
+const warehouseSrc = readFileSync(join(root, "src/lib/tracking/warehouse.ts"), "utf8");
+ok(warehouseSrc.includes("/rest/v1/rpc/record_ops_lead"), "warehouse.ts calls record_ops_lead RPC");
+ok(!/"Accept-Profile"/.test(warehouseSrc) && !/"Content-Profile"/.test(warehouseSrc), "warehouse.ts does not set ops profile headers");
+ok(!warehouseSrc.includes("/rest/v1/lead"), "warehouse.ts does not POST/PATCH /rest/v1/lead");
+
+const setupSrc = readFileSync(join(root, "tracking/SETUP.md"), "utf8");
+ok(setupSrc.includes("public.record_ops_lead"), "SETUP.md documents the record_ops_lead RPC");
+ok(/must \*\*not\*\* add schema `ops`/i.test(setupSrc) || /Do \*\*not\*\* add schema `ops`/.test(setupSrc), "SETUP.md says not to expose schema ops");
+ok(!/Exposed schemas → add `ops`/.test(setupSrc), "SETUP.md has no step to expose ops");
 
 if (failed) {
   console.error(`\n${failed} check(s) failed`);

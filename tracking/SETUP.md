@@ -7,7 +7,7 @@ Complete these steps in order before ads go live. Each step says why it matters.
 Every lead form on the site does one thing: it sends the lead to `/api/lead`, a small function on our own Vercel site. That function then:
 
 1. forwards the lead to GoHighLevel (or n8n) with the full attribution: `lead_id`, first and last campaign touch, gclid / `google_click_id`, gbraid, wbraid, fbclid, Meta and GA ids;
-2. records the lead in Supabase `ops.lead` and writes a first-touch row plus the form-submit row to BigQuery `analytics.touchpoint` (best-effort: a database failure is logged and never blocks GHL);
+2. records the lead in Supabase `ops.lead` through `public.record_ops_lead` (RPC) and writes a first-touch row plus the form-submit row to BigQuery `analytics.touchpoint` (best-effort: a database failure is logged and never blocks GHL);
 3. sends a `Lead` event to Meta's Conversions API, server-to-server, with hashed email, phone, and name.
 
 `lead_id` is a UUID created on the visitor's first page view, stored first-party in the `mx_attr` cookie (and localStorage) for 90 days, and reused on later visits and every form submit. It is not the same as `event_id`, which is new for each submission.
@@ -64,7 +64,7 @@ Vercel → the maaxgen-site project → Settings → Environment Variables.
 | `META_CAPI_ACCESS_TOKEN` | token from 1a | same token | Turns on the server-side Meta event. |
 | `META_TEST_EVENT_CODE` | **only during the launch test**, then delete | the test code | Sends events to Meta's *Test events* tab instead of live data. |
 | `TRACKING_DRY_RUN` | **never set** | `1` | Preview deploys log leads instead of sending them, so testing never creates fake CRM contacts. |
-| `SUPABASE_URL` | `https://<maaxgen-brain-ref>.supabase.co` | leave empty | Optional. Lets `/api/lead` insert `ops.lead`. |
+| `SUPABASE_URL` | `https://<maaxgen-brain-ref>.supabase.co` | leave empty | Optional. Lets `/api/lead` call `public.record_ops_lead`. |
 | `SUPABASE_SERVICE_ROLE_KEY` | service_role key (never the anon key) | leave empty | Optional. Server-only; bypasses RLS. |
 | `BQ_SERVICE_ACCOUNT_JSON` | service account JSON (one line) with insert on `maaxgen-core.analytics.touchpoint` | leave empty | Optional. First-touch + form-submit rows in BigQuery. |
 | `OPS_CLIENT_ID` | leave unset (defaults to the MaaxGen pilot client) | leave empty | Optional override of `brain.clients.id`. |
@@ -103,9 +103,11 @@ Webhook or n8n? Point `LEAD_WEBHOOK_URL` straight at GHL. Fewer hops means fewer
 `https://maaxgen.com/thank-you/?booked=1`
 *Why:* the site also listens for GHL's booking message from the embedded calendar, but that message is not officially documented. The redirect is the reliable backup, and the thank-you page counts each booking only once.
 
-**3d. Warehouse (Supabase + BigQuery).** Optional, production only. `/api/lead` inserts one `ops.lead` row (client may supply `lead_id`) and two `analytics.touchpoint` rows (first touch + form submit). If either write fails, GHL still gets the lead.
+**3d. Warehouse (Supabase + BigQuery).** Optional, production only. `/api/lead` calls `public.record_ops_lead` (PostgREST RPC in the default public profile) which inserts or updates `ops.lead`, and writes two `analytics.touchpoint` rows (first touch + form submit). If either write fails, GHL still gets the lead.
 
-1. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the Vercel production project. Schema `ops` is **not** exposed in the Supabase Data API by default. In the maaxgen-brain project: Settings → API → Exposed schemas → add `ops` (anon still has no grants on `ops`; the service_role key bypasses RLS). Without that, the insert returns a schema error, which is logged and ignored.
+Do **not** add schema `ops` to the Supabase Data API exposed schemas. The RPC is `SECURITY DEFINER` and granted only to `service_role`. The site sends no `Accept-Profile` or `Content-Profile` headers.
+
+1. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the Vercel production project (maaxgen-brain, ref `nyiyzvvrsgxwwmwhgqef`).
 2. Set `BQ_SERVICE_ACCOUNT_JSON` to a service account JSON that can `bigquery.tables.updateData` (insert) on `maaxgen-core.analytics.touchpoint`. The JSON is a secret; one line in Vercel is fine (`\n` in the private key is OK).
 3. Leave `OPS_CLIENT_ID` unset unless you are writing for a different `brain.clients.id` than the MaaxGen pilot (`2578b693-14cc-5599-93b5-16eadff27346`).
 4. Redeploy. Dry-run / Preview must **not** have these variables, so tests never write live rows.

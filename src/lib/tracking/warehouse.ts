@@ -1,6 +1,7 @@
 /**
- * Best-effort writes from POST /api/lead into Supabase ops.lead and BigQuery
- * analytics.touchpoint. Never import from browser code (node:crypto).
+ * Best-effort writes from POST /api/lead into Supabase ops.lead (via
+ * public.record_ops_lead) and BigQuery analytics.touchpoint. Never import from
+ * browser code (node:crypto).
  *
  * These writes are not on the GHL critical path: the API route swallows errors
  * and still returns success when the CRM webhook succeeded. Dry-run logs the
@@ -9,8 +10,11 @@
  * Tradeoff vs writing from the GHL/n8n webhook: the site already has lead_id,
  * first-touch timestamps, and PII at submit time, and LEAD_WEBHOOK_URL is meant
  * to point straight at GHL (no extra hop). The cost is two more secrets on
- * Vercel and a PostgREST call into schema `ops` (not in the Data API by
- * default — see tracking/SETUP.md).
+ * Vercel. Schema `ops` stays off the Data API: the site calls
+ * POST /rest/v1/rpc/record_ops_lead in the default public profile (no
+ * Accept-Profile / Content-Profile). That SECURITY DEFINER function, granted
+ * only to service_role, inserts or updates contact fields without exposing
+ * `ops`. See tracking/SETUP.md.
  */
 import { createSign } from "node:crypto";
 import type { AttributionState, LeadRequest, Touch } from "./contract";
@@ -410,48 +414,31 @@ async function writeSupabase(
   const key = str(env.SUPABASE_SERVICE_ROLE_KEY);
   if (!base || !key) return "skipped";
 
-  const headers: Record<string, string> = {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    "Content-Type": "application/json",
-    Accept: "application/json",
-    "Accept-Profile": "ops",
-    "Content-Profile": "ops",
-    Prefer: "return=minimal",
-  };
-
-  const insert = await postWithTimeout(fetchImpl, `${base}/rest/v1/lead`, {
+  // Default public profile only — do not send Accept-Profile / Content-Profile.
+  const res = await postWithTimeout(fetchImpl, `${base}/rest/v1/rpc/record_ops_lead`, {
     method: "POST",
-    headers,
-    body: JSON.stringify(compact(row)),
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ p_lead: compact(row) }),
   });
 
-  if (insert.ok || insert.status === 201) return "ok";
-
-  if (insert.status === 409) {
-    const patch = await postWithTimeout(
-      fetchImpl,
-      `${base}/rest/v1/lead?lead_id=eq.${encodeURIComponent(row.lead_id)}`,
-      {
-        method: "PATCH",
-        headers,
-        body: JSON.stringify(
-          compact({
-            full_name: row.full_name,
-            email: row.email,
-            phone_e164: row.phone_e164,
-            contact_captured_at: row.contact_captured_at,
-          })
-        ),
-      }
-    );
-    if (patch.ok) return "ok";
-    log(`[warehouse] supabase patch failed ${patch.status}: ${patch.text}`);
+  if (!res.ok) {
+    log(`[warehouse] record_ops_lead failed ${res.status}: ${res.text}`);
     return "error";
   }
-
-  log(`[warehouse] supabase insert failed ${insert.status}: ${insert.text}`);
-  return "error";
+  try {
+    const parsed = JSON.parse(res.text || "{}") as { ok?: boolean };
+    if (parsed.ok === false) {
+      log(`[warehouse] record_ops_lead returned ok:false: ${res.text}`);
+      return "error";
+    }
+  } catch {
+    /* 2xx with a non-JSON body still counts as delivered */
+  }
+  return "ok";
 }
 
 async function writeBigQuery(
@@ -511,8 +498,8 @@ async function writeBigQuery(
 }
 
 /**
- * Insert ops.lead (or patch contact on conflict) and two touchpoint rows
- * (first touch + form submit). Never throws.
+ * Call public.record_ops_lead (insert or contact-field update) and write two
+ * touchpoint rows (first touch + form submit). Never throws.
  */
 export async function recordLeadWarehouse(
   lead: LeadRequest,
