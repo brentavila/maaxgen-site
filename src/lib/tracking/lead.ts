@@ -59,6 +59,7 @@ export async function submitLead(input: SubmitLeadInput): Promise<LeadResponse> 
 
   const request: LeadRequest = {
     eventId,
+    leadId: attribution?.leadId ?? "",
     formId: input.formId,
     leadSource,
     contact: input.contact,

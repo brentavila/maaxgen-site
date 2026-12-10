@@ -5,6 +5,7 @@
  *
  *   browser form ──submitLead()──▶ POST /api/lead (Vercel function, same origin)
  *        │                              ├─▶ GHL inbound webhook or n8n (env LEAD_WEBHOOK_URL)
+ *        │                              ├─▶ Supabase ops.lead + BigQuery analytics.touchpoint (best-effort)
  *        │                              └─▶ Meta Conversions API  "Lead", event_id = E
  *        ├─▶ dataLayer {event:"generate_lead", event_id:E, user_data}  ─▶ GTM ─▶ GA4 + Google Ads
  *        │                                                                   (enhanced conversions)
@@ -18,8 +19,10 @@
  *   track() or submitLead() in src/lib/tracking/.
  * - Analytics never breaks a form: every tracking call is wrapped; the lead POST is what matters.
  * - No webhook URL ships in the client bundle.
- * - Tests never hit the live webhook or Meta: /api/lead runs in dry-run when
- *   TRACKING_DRY_RUN=1 or when running `astro dev` without LEAD_WEBHOOK_URL set.
+ * - Tests never hit the live webhook, Meta, Supabase, or BigQuery: /api/lead runs
+ *   in dry-run when TRACKING_DRY_RUN=1 or when running `astro dev` without
+ *   LEAD_WEBHOOK_URL set. Warehouse writes are skipped in dry-run and never fail
+ *   the GHL forward.
  */
 
 /** Cookie domain shared by maaxgen.com and every subdomain. */
@@ -53,6 +56,11 @@ export interface Touch {
  *        visit does NOT replace last (last non-direct click).
  */
 export interface AttributionState {
+  /**
+   * Stable visitor id, minted on first page view and stored with this state.
+   * Reused on later visits and every form submit while the cookie lives.
+   */
+  leadId: string;
   first: Touch;
   last: Touch;
   /** Number of sessions seen (new session = 30 minutes idle). */
@@ -93,6 +101,8 @@ export interface LeadContact {
 /** What submitLead() sends to POST /api/lead. */
 export interface LeadRequest {
   eventId: string; // crypto.randomUUID(); shared by pixel, CAPI, dataLayer, and CRM
+  /** First-touch visitor id (UUID). Same value as attribution.leadId after validateLeadRequest. */
+  leadId: string;
   formId: LeadFormId;
   /** The CRM lead source. Defaults to formId; promo forms use the promo id (for example "bfcm-2026"). */
   leadSource: string;
@@ -124,13 +134,13 @@ export interface LeadResponse {
  * Every key always present (empty string when unknown) so GHL field mapping never shifts.
  */
 export const CRM_KEYS = [
-  "event_id", "form_id", "lead_source", "submitted_at",
+  "event_id", "lead_id", "form_id", "lead_source", "submitted_at",
   "first_name", "last_name", "full_name", "email", "phone", "company", "website", "zip",
   "message", "business_type", "industry", "qualifier", "interested_services", "promo_id", "promo_name",
   "sms_consent",
   "first_source", "first_medium", "first_campaign", "first_content", "first_term", "first_landing_page", "first_referrer", "first_touch_at",
   "last_source", "last_medium", "last_campaign", "last_content", "last_term", "last_landing_page", "last_referrer", "last_touch_at",
-  "gclid", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid",
+  "gclid", "google_click_id", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid",
   "fbp", "fbc", "ga_client_id", "ga_session_id",
   "page_url", "user_agent", "ip_address", "sessions",
   "extra_json", // JSON string of any `fields` not mapped above, so nothing a form collects is lost

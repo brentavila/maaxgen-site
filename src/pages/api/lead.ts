@@ -1,10 +1,12 @@
 /**
  * POST /api/lead: the single server path for every lead (see src/lib/tracking/contract.ts).
  * Validates the LeadRequest, forwards a flat payload to the CRM webhook, and sends a Meta
- * Conversions API "Lead" in parallel. Runs as a Vercel function; every other page stays static.
+ * Conversions API "Lead" in parallel. Also records the lead in Supabase ops.lead and two
+ * BigQuery analytics.touchpoint rows (first touch + form submit). Warehouse failures are
+ * logged and never fail the CRM response. Runs as a Vercel function; every other page stays static.
  */
 import type { APIRoute } from "astro";
-import type { LeadResponse } from "../../lib/tracking/contract";
+import type { LeadRequest, LeadResponse } from "../../lib/tracking/contract";
 import {
   DEFAULT_META_PIXEL_ID,
   buildCapiBody,
@@ -13,7 +15,9 @@ import {
   clientIpFromHeaders,
   redactedCapiUrl,
   validateLeadRequest,
+  type CrmPayload,
 } from "../../lib/tracking/server";
+import { recordLeadWarehouse } from "../../lib/tracking/warehouse";
 
 export const prerender = false;
 
@@ -30,6 +34,12 @@ function env(name: string): string {
     META_PIXEL_ID: import.meta.env.META_PIXEL_ID,
     META_TEST_EVENT_CODE: import.meta.env.META_TEST_EVENT_CODE,
     TRACKING_DRY_RUN: import.meta.env.TRACKING_DRY_RUN,
+    SUPABASE_URL: import.meta.env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: import.meta.env.SUPABASE_SERVICE_ROLE_KEY,
+    BQ_SERVICE_ACCOUNT_JSON: import.meta.env.BQ_SERVICE_ACCOUNT_JSON,
+    BQ_PROJECT: import.meta.env.BQ_PROJECT,
+    BQ_DATASET: import.meta.env.BQ_DATASET,
+    OPS_CLIENT_ID: import.meta.env.OPS_CLIENT_ID,
   };
   return fromVite[name] ?? "";
 }
@@ -39,6 +49,38 @@ function json(body: LeadResponse, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
+}
+
+function warehouseEnv() {
+  return {
+    SUPABASE_URL: env("SUPABASE_URL"),
+    SUPABASE_SERVICE_ROLE_KEY: env("SUPABASE_SERVICE_ROLE_KEY"),
+    BQ_SERVICE_ACCOUNT_JSON: env("BQ_SERVICE_ACCOUNT_JSON"),
+    BQ_PROJECT: env("BQ_PROJECT"),
+    BQ_DATASET: env("BQ_DATASET"),
+    OPS_CLIENT_ID: env("OPS_CLIENT_ID"),
+  };
+}
+
+/** Never throws; never called in a way that can fail the CRM response. */
+async function settleWarehouse(lead: LeadRequest, crmPayload: CrmPayload, dryRun: boolean): Promise<void> {
+  try {
+    const result = await recordLeadWarehouse(lead, crmPayload, {
+      dryRun,
+      env: warehouseEnv(),
+      log: (msg) => console.log(msg),
+    });
+    if (!dryRun && (result.supabase === "error" || result.bigquery === "error")) {
+      console.error(
+        `[api/lead] warehouse incomplete (event_id ${lead.eventId} lead_id ${lead.leadId}): ` +
+          `supabase=${result.supabase} bigquery=${result.bigquery}`
+      );
+    }
+  } catch (err) {
+    console.error(
+      `[api/lead] warehouse error (event_id ${lead.eventId}): ${err instanceof Error ? err.message : String(err)}`
+    );
+  }
 }
 
 async function postJson(url: string, body: unknown): Promise<{ ok: boolean; status: number; text: string }> {
@@ -91,7 +133,7 @@ export const POST: APIRoute = async ({ request }) => {
   const dryRun = env("TRACKING_DRY_RUN") === "1" || (import.meta.env.DEV && !webhookUrl);
 
   if (dryRun) {
-    console.log(`[api/lead] DRY RUN: nothing forwarded (event_id ${lead.eventId})`);
+    console.log(`[api/lead] DRY RUN: nothing forwarded (event_id ${lead.eventId} lead_id ${lead.leadId})`);
     console.log("[api/lead] CRM payload:\n" + JSON.stringify(crmPayload, null, 2));
     if (lead.conversion === false) {
       console.log("[api/lead] CAPI: would skip (conversion: false)");
@@ -103,6 +145,7 @@ export const POST: APIRoute = async ({ request }) => {
           JSON.stringify(capiBody, null, 2)
       );
     }
+    await settleWarehouse(lead, crmPayload, true);
     return json({ ok: true, mode: "dry-run" });
   }
 
@@ -117,6 +160,9 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   const crmTask = postJson(webhookUrl, crmPayload);
+  // Start warehouse in parallel so a slow DB does not add its full latency on top of GHL.
+  // The HTTP response still depends only on the CRM webhook.
+  const warehouseTask = settleWarehouse(lead, crmPayload, false);
 
   let capiTask: Promise<unknown> = Promise.resolve();
   if (lead.conversion === false) {
@@ -134,7 +180,7 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const [crm] = await Promise.allSettled([crmTask, capiTask]);
+  const [crm] = await Promise.allSettled([crmTask, capiTask, warehouseTask]);
 
   if (crm.status === "rejected") {
     const msg = crm.reason instanceof Error ? crm.reason.message : String(crm.reason);

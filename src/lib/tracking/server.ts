@@ -15,6 +15,7 @@ import {
   type LeadRequest,
   type Touch,
 } from "./contract";
+import { resolveLeadId } from "./lead-id";
 import { normalizePhoneE164 } from "./phone";
 
 export { normalizePhoneE164 };
@@ -152,7 +153,9 @@ export function validateLeadRequest(body: unknown): ValidationResult {
   }
 
   const a = (b.attribution && typeof b.attribution === "object" ? b.attribution : {}) as Record<string, unknown>;
+  const leadId = resolveLeadId(b.leadId, a.leadId);
   const attribution: AttributionState = {
+    leadId,
     first: cleanTouch(a.first),
     last: cleanTouch(a.last ?? a.first),
     sessions: Number.isFinite(Number(a.sessions)) ? Math.max(0, Math.floor(Number(a.sessions))) : 0,
@@ -176,6 +179,7 @@ export function validateLeadRequest(body: unknown): ValidationResult {
     kind: "ok",
     lead: {
       eventId: eventId || randomUUID(),
+      leadId,
       formId,
       leadSource: str(b.leadSource, 100).trim() || formId,
       contact: {
@@ -273,6 +277,7 @@ export function buildCrmPayload(
   const last = attribution.last;
 
   out.event_id = lead.eventId;
+  out.lead_id = lead.leadId || attribution.leadId || "";
   out.form_id = lead.formId;
   out.lead_source = lead.leadSource || lead.formId;
   out.submitted_at = (ctx.submittedAt ?? new Date()).toISOString();
@@ -314,6 +319,8 @@ export function buildCrmPayload(
   for (const key of ["gclid", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid"] as const) {
     out[key] = last.params[key] || first.params[key] || "";
   }
+  // GHL custom field is `google_click_id`; keep `gclid` for older mappings.
+  out.google_click_id = out.gclid;
   const liFatId = last.params.li_fat_id || first.params.li_fat_id;
   if (liFatId) extra.li_fat_id = liFatId;
   for (const t of [first, last]) {

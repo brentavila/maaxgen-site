@@ -51,6 +51,7 @@ Codex handoff prompt: [CODEX_HANDOFF.md](./CODEX_HANDOFF.md)
 - Conversion tracking (setup guide: `tracking/SETUP.md`):
   - Contract (events, CRM keys, lead values): `src/lib/tracking/contract.ts`. Browser API: `submitLead()` and `track()` from `src/lib/tracking`. No component calls `fbq`, `gtag`, or `dataLayer.push` directly.
   - Every lead form posts to `/api/lead` (`src/pages/api/lead.ts`, the only on-demand route, Vercel adapter), which forwards to `LEAD_WEBHOOK_URL` (GHL/n8n) and Meta CAPI with a shared event id.
+  - Each visitor gets a `lead_id` UUID on first page view, stored in the `mx_attr` attribution cookie (90 days) and sent on every lead. `/api/lead` forwards `lead_id` (and `google_click_id` as an alias of `gclid`) to GHL, then best-effort calls `public.record_ops_lead` (Supabase RPC; schema `ops` stays off the Data API) and writes BigQuery `analytics.touchpoint`. Warehouse env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BQ_SERVICE_ACCOUNT_JSON`. Failures never block GHL. Smoke: `npm run verify:lead-id`.
   - The Meta Pixel is hardcoded in `ConsentManager.astro`; GTM (`tracking/gtm/`) handles GA4 and Google Ads only and must contain no Meta tags. Google Ads Google tag + conversion tags: `tracking/gtm/README.md`; smoke: `npm run verify:gtm-ads`.
   - `/api/lead` dry-runs under `astro dev` without `LEAD_WEBHOOK_URL`, or with `TRACKING_DRY_RUN=1`.
 
