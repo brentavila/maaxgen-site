@@ -30,6 +30,8 @@ export {
   buildOpsLeadRow,
   buildTouchpointRows,
   parseServiceAccount,
+  inspectServiceAccountJson,
+  formatServiceAccountInspect,
   signGoogleJwt,
   MAAXGEN_CLIENT_ID,
   opsLeadSource,
@@ -58,6 +60,8 @@ const {
   buildOpsLeadRow,
   buildTouchpointRows,
   parseServiceAccount,
+  inspectServiceAccountJson,
+  formatServiceAccountInspect,
   signGoogleJwt,
   MAAXGEN_CLIENT_ID,
   opsLeadSource,
@@ -250,6 +254,61 @@ ok(parsedSa?.client_email === "sa@x.iam.gserviceaccount.com", "parseServiceAccou
 ok(parsedSa?.private_key.includes("\nABC\n"), "parseServiceAccount unescapes \\n in private_key");
 ok(parseServiceAccount("not-json") === null, "parseServiceAccount rejects garbage");
 
+const prettySa = `{
+  "client_email": "sa@x.iam.gserviceaccount.com",
+  "private_key": "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n"
+}`;
+ok(
+  parseServiceAccount(prettySa)?.private_key.includes("\nABC\n"),
+  "parseServiceAccount accepts pretty-printed JSON with escaped PEM newlines"
+);
+
+const brokenNewlines = `{
+  "client_email": "sa@x.iam.gserviceaccount.com",
+  "private_key": "-----BEGIN PRIVATE KEY-----
+SECRETKEYMATERIAL
+-----END PRIVATE KEY-----
+"
+}`;
+const repairedSa = parseServiceAccount(brokenNewlines);
+ok(repairedSa?.client_email === "sa@x.iam.gserviceaccount.com", "repairs JSON whose private_key contains raw newlines");
+ok(
+  repairedSa?.private_key.includes("SECRETKEYMATERIAL") && repairedSa.private_key.includes("\nSECRETKEYMATERIAL\n"),
+  "repaired private_key keeps PEM body with real newlines"
+);
+ok(inspectServiceAccountJson(brokenNewlines).parsedVia === "repaired-newlines", "inspect reports repaired-newlines");
+
+const oneLine = JSON.stringify({
+  client_email: "sa@x.iam.gserviceaccount.com",
+  private_key: "-----BEGIN PRIVATE KEY-----\nABC\n-----END PRIVATE KEY-----\n",
+});
+const b64Sa = Buffer.from(oneLine, "utf8").toString("base64");
+ok(parseServiceAccount(b64Sa)?.client_email === "sa@x.iam.gserviceaccount.com", "parseServiceAccount accepts standard base64 JSON");
+ok(inspectServiceAccountJson(b64Sa).parsedVia === "base64", "inspect reports base64");
+ok(parseServiceAccount(b64Sa.replace(/\+/g, "-").replace(/\//g, "_"))?.client_email, "parseServiceAccount accepts URL-safe base64 JSON");
+
+const emptyInspect = inspectServiceAccountJson("");
+ok(emptyInspect.empty && emptyInspect.parsedVia === "none" && emptyInspect.account === null, "empty value inspects as empty skip");
+ok(emptyInspect.jsonParse === "n/a", "empty value does not attempt JSON.parse");
+
+const garbageInspect = inspectServiceAccountJson("not-json");
+ok(garbageInspect.jsonParse === "error" && garbageInspect.jsonParseErrorType === "SyntaxError", "garbage JSON records SyntaxError type only");
+ok(!String(garbageInspect.jsonParseErrorPosition).includes("not-json"), "inspect does not store the env value as the parse position");
+
+const missingKey = inspectServiceAccountJson(JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com" }));
+ok(missingKey.account === null && missingKey.jsonParse === "ok", "JSON without private_key parses but skips");
+ok(missingKey.hasClientEmail && !missingKey.hasPrivateKey, "inspect flags missing private_key without logging it");
+
+const toxicRaw =
+  '{"client_email":"sa@x.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\nSECRETKEYMATERIAL';
+const toxicInspect = inspectServiceAccountJson(toxicRaw);
+ok(toxicInspect.account === null, "truncated JSON with raw newlines still skips when unrepairable");
+ok(toxicInspect.hasRawNewlines && toxicInspect.startsWithBrace, "toxic inspect reports newline and brace flags");
+const toxicLine = formatServiceAccountInspect(toxicInspect);
+ok(toxicLine.includes("json_parse=error") && toxicLine.includes("json_parse_error_type=SyntaxError"), "skip summary includes parse type");
+ok(!toxicLine.includes("SECRETKEYMATERIAL") && !toxicLine.includes("BEGIN PRIVATE"), "skip summary never includes key material");
+ok(!toxicLine.includes("sa@x.iam.gserviceaccount.com"), "skip summary never includes client_email");
+
 const { privateKey } = generateKeyPairSync("rsa", {
   modulusLength: 2048,
   privateKeyEncoding: { type: "pkcs8", format: "pem" },
@@ -287,6 +346,41 @@ const skipped = await recordLeadWarehouse(validated.lead, crm, {
 });
 ok(skipped.supabase === "skipped" && skipped.bigquery === "skipped", "missing env skips warehouse writes");
 ok(fetchCalls.length === 0, "missing env does not call fetch");
+
+const toxicSkipLogs = [];
+const toxicResult = await recordLeadWarehouse(validated.lead, crm, {
+  dryRun: false,
+  env: { BQ_SERVICE_ACCOUNT_JSON: toxicRaw },
+  fetch: fetchMock,
+  log: (msg) => toxicSkipLogs.push(msg),
+});
+ok(toxicResult.bigquery === "skipped", "unparseable service account JSON skips BigQuery");
+ok(
+  toxicSkipLogs.some((m) => m.includes("bigquery skipped:") && m.includes("has_raw_newlines=true")),
+  "writeBigQuery logs a skip reason"
+);
+ok(
+  toxicSkipLogs.every((m) => !m.includes("SECRETKEYMATERIAL") && !m.includes("BEGIN PRIVATE")),
+  "warehouse skip logs never echo PEM material"
+);
+ok(fetchCalls.length === 0, "unparseable BigQuery JSON does not call fetch");
+
+const repairedLogs = [];
+const repairedCalls = [];
+const repairedLive = await recordLeadWarehouse(validated.lead, crm, {
+  dryRun: false,
+  env: { BQ_SERVICE_ACCOUNT_JSON: brokenNewlines },
+  fetch: async (url, init) => {
+    repairedCalls.push(String(url));
+    if (String(url).includes("/insertAll")) return new Response("{}", { status: 200 });
+    return new Response("no", { status: 500 });
+  },
+  googleAccessToken: async () => "ya29.test-token",
+  log: (msg) => repairedLogs.push(msg),
+});
+ok(repairedLive.bigquery === "ok", "repaired newline JSON writes BigQuery");
+ok(repairedLogs.some((m) => m.includes("bigquery parsed via repaired-newlines")), "logs which parse path was used");
+ok(repairedCalls.some((u) => u.includes("/insertAll")), "repaired JSON still POSTs insertAll");
 
 // --- warehouse happy path uses mocked fetch only ---------------------------
 
@@ -386,6 +480,9 @@ ok(/leadId:\s*attribution\?\.leadId/.test(leadSrc), "submitLead sends attributio
 const apiSrc = readFileSync(join(root, "src/pages/api/lead.ts"), "utf8");
 ok(apiSrc.includes("settleWarehouse"), "/api/lead records the warehouse");
 ok(apiSrc.includes("await settleWarehouse(lead, crmPayload, true)"), "dry-run warehouse is dryRun: true");
+ok(apiSrc.includes("warehouse supabase="), "/api/lead logs warehouse statuses on every lead");
+ok(apiSrc.includes("bqServiceAccountEnvProbe"), "/api/lead probes BQ env source without printing the value");
+ok(apiSrc.includes("runtimeProcessEnv"), "/api/lead reads process.env through a computed key");
 ok(
   apiSrc.includes("const [crm] = await Promise.allSettled") && apiSrc.includes("if (crm.status === \"rejected\")"),
   "/api/lead HTTP success depends on the CRM webhook, not the warehouse"

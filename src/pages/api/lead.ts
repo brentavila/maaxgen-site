@@ -23,9 +23,23 @@ export const prerender = false;
 
 const OUTBOUND_TIMEOUT_MS = 6000;
 
+/**
+ * Runtime process.env via a computed key so bundlers cannot replace a specific
+ * `process.env.BQ_SERVICE_ACCOUNT_JSON` with a build-time empty Sensitive value.
+ */
+function runtimeProcessEnv(name: string): string | undefined {
+  try {
+    const envObj = globalThis.process?.env;
+    if (!envObj) return undefined;
+    return envObj[name];
+  } catch {
+    return undefined;
+  }
+}
+
 /** Runtime env first (Vercel), then Vite/Astro env (.env files in `astro dev`). */
 function env(name: string): string {
-  const fromProcess = typeof process !== "undefined" ? process.env?.[name] : undefined;
+  const fromProcess = runtimeProcessEnv(name);
   if (fromProcess) return fromProcess;
   // Static references so Vite/Astro can resolve them; dynamic import.meta.env[name] is not reliable.
   const fromVite: Record<string, string | undefined> = {
@@ -42,6 +56,25 @@ function env(name: string): string {
     OPS_CLIENT_ID: import.meta.env.OPS_CLIENT_ID,
   };
   return fromVite[name] ?? "";
+}
+
+/**
+ * Presence/length only. Never concatenate the env value: JSON.parse errors and
+ * stringified keys can include PEM material.
+ */
+function bqServiceAccountEnvProbe(): string {
+  const name = "BQ_SERVICE_ACCOUNT_JSON";
+  const fromProcess = runtimeProcessEnv(name);
+  const fromVite = import.meta.env.BQ_SERVICE_ACCOUNT_JSON;
+  const processDefined = fromProcess !== undefined;
+  const processLength = typeof fromProcess === "string" ? fromProcess.length : 0;
+  const viteDefined = fromVite !== undefined;
+  const viteLength = typeof fromVite === "string" ? fromVite.length : 0;
+  const usedVite = !fromProcess && Boolean(fromVite);
+  return (
+    `process_defined=${processDefined} process_length=${processLength} ` +
+    `vite_fallback=${usedVite} vite_defined=${viteDefined} vite_length=${viteLength}`
+  );
 }
 
 function json(body: LeadResponse, status = 200): Response {
@@ -70,11 +103,16 @@ async function settleWarehouse(lead: LeadRequest, crmPayload: CrmPayload, dryRun
       env: warehouseEnv(),
       log: (msg) => console.log(msg),
     });
+    const statusLine =
+      `[api/lead] warehouse supabase=${result.supabase} bigquery=${result.bigquery} ` +
+      `(event_id ${lead.eventId} lead_id ${lead.leadId})`;
     if (!dryRun && (result.supabase === "error" || result.bigquery === "error")) {
-      console.error(
-        `[api/lead] warehouse incomplete (event_id ${lead.eventId} lead_id ${lead.leadId}): ` +
-          `supabase=${result.supabase} bigquery=${result.bigquery}`
-      );
+      console.error(statusLine);
+    } else {
+      console.log(statusLine);
+    }
+    if (!dryRun && result.bigquery === "skipped") {
+      console.log(`[api/lead] BQ_SERVICE_ACCOUNT_JSON ${bqServiceAccountEnvProbe()}`);
     }
   } catch (err) {
     console.error(

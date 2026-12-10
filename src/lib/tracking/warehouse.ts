@@ -5,7 +5,10 @@
  *
  * These writes are not on the GHL critical path: the API route swallows errors
  * and still returns success when the CRM webhook succeeded. Dry-run logs the
- * payloads and does not fetch. Missing env skips that destination.
+ * payloads and does not fetch. Missing env skips that destination. BigQuery
+ * skips log a secret-free inspect of BQ_SERVICE_ACCOUNT_JSON (length, JSON
+ * parse type/position, whether PEM newlines were repaired or the value was
+ * base64) so a silent parse failure is visible in Vercel logs.
  *
  * Tradeoff vs writing from the GHL/n8n webhook: the site already has lead_id,
  * first-touch timestamps, and PII at submit time, and LEAD_WEBHOOK_URL is meant
@@ -322,19 +325,198 @@ export function buildTouchpointRows(
   return [firstRow, submitRow];
 }
 
-export function parseServiceAccount(raw: string): GoogleServiceAccount | null {
-  const text = str(raw);
-  if (!text) return null;
+export type ServiceAccountParseVia =
+  | "json"
+  | "repaired-newlines"
+  | "base64"
+  | "base64-repaired-newlines"
+  | "none";
+
+/**
+ * Secret-free facts about a BQ_SERVICE_ACCOUNT_JSON value. Never put the raw
+ * value, JSON.parse's message (it can quote a snippet), client_email, or any
+ * part of private_key on this object.
+ */
+export interface ServiceAccountJsonInspect {
+  empty: boolean;
+  length: number;
+  startsWithBrace: boolean;
+  hasRawNewlines: boolean;
+  jsonParse: "ok" | "error" | "n/a";
+  jsonParseErrorType: string;
+  jsonParseErrorPosition: number | "";
+  hasClientEmail: boolean;
+  hasPrivateKey: boolean;
+  parsedVia: ServiceAccountParseVia;
+}
+
+function jsonParsePosition(message: string): number | "" {
+  const m = message.match(/position\s+(\d+)/i);
+  return m ? Number(m[1]) : "";
+}
+
+function jsonParseInfo(text: string): { ok: boolean; errorType: string; errorPosition: number | "" } {
   try {
-    const parsed = JSON.parse(text) as { client_email?: string; private_key?: string };
-    if (!parsed.client_email || !parsed.private_key) return null;
-    return {
-      client_email: parsed.client_email,
-      private_key: String(parsed.private_key).replace(/\\n/g, "\n"),
-    };
+    JSON.parse(text);
+    return { ok: true, errorType: "", errorPosition: "" };
+  } catch (err) {
+    const errorType = err instanceof Error ? err.name : "Error";
+    const message = err instanceof Error ? err.message : "";
+    return { ok: false, errorType, errorPosition: jsonParsePosition(message) };
+  }
+}
+
+/** Escape raw control characters that appear inside JSON string literals (typical when a host unescapes PEM \\n). */
+function escapeControlCharsInJsonStrings(text: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      continue;
+    }
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = false;
+      out += ch;
+      continue;
+    }
+    if (code < 0x20) {
+      if (ch === "\n") out += "\\n";
+      else if (ch === "\r") out += "\\r";
+      else if (ch === "\t") out += "\\t";
+      else out += `\\u${code.toString(16).padStart(4, "0")}`;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function decodeBase64Json(text: string): string | null {
+  const compact = text.replace(/\s+/g, "");
+  if (compact.length < 16) return null;
+  if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)) return null;
+  try {
+    const padded = compact.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = Buffer.from(padded, "base64").toString("utf8").replace(/^\uFEFF/, "").trim();
+    return decoded.startsWith("{") ? decoded : null;
   } catch {
     return null;
   }
+}
+
+function asServiceAccount(value: unknown): GoogleServiceAccount | null {
+  if (!value || typeof value !== "object") return null;
+  const rec = value as { client_email?: unknown; private_key?: unknown };
+  const client_email = typeof rec.client_email === "string" ? rec.client_email.trim() : "";
+  const private_key = rec.private_key == null ? "" : String(rec.private_key);
+  if (!client_email || !private_key) return null;
+  return { client_email, private_key: private_key.replace(/\\n/g, "\n") };
+}
+
+function tryParseServiceAccountObject(text: string): { account: GoogleServiceAccount | null; hasClientEmail: boolean; hasPrivateKey: boolean } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { account: null, hasClientEmail: false, hasPrivateKey: false };
+  }
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return { account: null, hasClientEmail: false, hasPrivateKey: false };
+    }
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return { account: null, hasClientEmail: false, hasPrivateKey: false };
+  }
+  const rec = parsed as { client_email?: unknown; private_key?: unknown };
+  const hasClientEmail = typeof rec.client_email === "string" && rec.client_email.trim() !== "";
+  const hasPrivateKey = rec.private_key != null && String(rec.private_key) !== "";
+  return { account: asServiceAccount(parsed), hasClientEmail, hasPrivateKey };
+}
+
+export function inspectServiceAccountJson(raw: string): ServiceAccountJsonInspect & { account: GoogleServiceAccount | null } {
+  const text = str(raw).replace(/^\uFEFF/, "");
+  const inspect: ServiceAccountJsonInspect = {
+    empty: !text,
+    length: text.length,
+    startsWithBrace: text.startsWith("{"),
+    hasRawNewlines: /[\r\n]/.test(text),
+    jsonParse: "n/a",
+    jsonParseErrorType: "",
+    jsonParseErrorPosition: "",
+    hasClientEmail: false,
+    hasPrivateKey: false,
+    parsedVia: "none",
+  };
+  if (!text) return { account: null, ...inspect };
+
+  const first = jsonParseInfo(text);
+  inspect.jsonParse = first.ok ? "ok" : "error";
+  if (!first.ok) {
+    inspect.jsonParseErrorType = first.errorType;
+    inspect.jsonParseErrorPosition = first.errorPosition;
+  }
+
+  const attempts: { text: string; via: Exclude<ServiceAccountParseVia, "none"> }[] = [{ text, via: "json" }];
+  if (!first.ok && inspect.hasRawNewlines) {
+    attempts.push({ text: escapeControlCharsInJsonStrings(text), via: "repaired-newlines" });
+  }
+  if (!inspect.startsWithBrace) {
+    const decoded = decodeBase64Json(text);
+    if (decoded) {
+      attempts.push({ text: decoded, via: "base64" });
+      if (/[\r\n]/.test(decoded)) {
+        attempts.push({ text: escapeControlCharsInJsonStrings(decoded), via: "base64-repaired-newlines" });
+      }
+    }
+  }
+
+  let lastFields = { hasClientEmail: false, hasPrivateKey: false };
+  for (const attempt of attempts) {
+    const got = tryParseServiceAccountObject(attempt.text);
+    lastFields = { hasClientEmail: got.hasClientEmail, hasPrivateKey: got.hasPrivateKey };
+    if (got.account) {
+      inspect.hasClientEmail = true;
+      inspect.hasPrivateKey = true;
+      inspect.parsedVia = attempt.via;
+      return { account: got.account, ...inspect };
+    }
+  }
+  inspect.hasClientEmail = lastFields.hasClientEmail;
+  inspect.hasPrivateKey = lastFields.hasPrivateKey;
+  return { account: null, ...inspect };
+}
+
+/** Safe one-line summary. Never includes the env value or parse error text. */
+export function formatServiceAccountInspect(inspect: ServiceAccountJsonInspect): string {
+  return (
+    `empty=${inspect.empty} length=${inspect.length} starts_with_brace=${inspect.startsWithBrace} ` +
+    `has_raw_newlines=${inspect.hasRawNewlines} json_parse=${inspect.jsonParse}` +
+    (inspect.jsonParse === "error"
+      ? ` json_parse_error_type=${inspect.jsonParseErrorType || "Error"} json_parse_error_position=${inspect.jsonParseErrorPosition === "" ? "n/a" : inspect.jsonParseErrorPosition}`
+      : "") +
+    ` has_client_email=${inspect.hasClientEmail} has_private_key=${inspect.hasPrivateKey} parsed_via=${inspect.parsedVia}`
+  );
+}
+
+export function parseServiceAccount(raw: string): GoogleServiceAccount | null {
+  return inspectServiceAccountJson(raw).account;
 }
 
 function b64url(input: Buffer | string): string {
@@ -448,8 +630,15 @@ async function writeBigQuery(
   getToken: (sa: GoogleServiceAccount) => Promise<string>,
   log: (msg: string) => void
 ): Promise<WarehouseStatus> {
-  const sa = parseServiceAccount(env.BQ_SERVICE_ACCOUNT_JSON ?? "");
-  if (!sa) return "skipped";
+  const parsed = inspectServiceAccountJson(env.BQ_SERVICE_ACCOUNT_JSON ?? "");
+  const sa = parsed.account;
+  if (!sa) {
+    log(`[warehouse] bigquery skipped: ${formatServiceAccountInspect(parsed)}`);
+    return "skipped";
+  }
+  if (parsed.parsedVia !== "json") {
+    log(`[warehouse] bigquery parsed via ${parsed.parsedVia}`);
+  }
   const project = str(env.BQ_PROJECT) || DEFAULT_BQ_PROJECT;
   const dataset = str(env.BQ_DATASET) || DEFAULT_BQ_DATASET;
 
