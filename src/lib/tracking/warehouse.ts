@@ -8,7 +8,9 @@
  * payloads and does not fetch. Missing env skips that destination. BigQuery
  * skips log a secret-free inspect of BQ_SERVICE_ACCOUNT_JSON (length, JSON
  * parse type/position, whether PEM newlines were repaired or the value was
- * base64) so a silent parse failure is visible in Vercel logs.
+ * base64) so a silent parse failure is visible in Vercel logs. Touchpoint
+ * `metadata` is sent as a JSON string (the column is JSON, not RECORD). A 200
+ * insertAll body with insertErrors is a warehouse error, not ok.
  *
  * Tradeoff vs writing from the GHL/n8n webhook: the site already has lead_id,
  * first-touch timestamps, and PII at submit time, and LEAD_WEBHOOK_URL is meant
@@ -31,6 +33,8 @@ export const DEFAULT_BQ_PROJECT = "maaxgen-core";
 export const DEFAULT_BQ_DATASET = "analytics";
 
 const WAREHOUSE_TIMEOUT_MS = 5000;
+/** Keep enough of the body to parse insertErrors; debugInfo can exceed a 500-char slice. */
+const WAREHOUSE_RESPONSE_CHARS = 16_000;
 
 export interface WarehouseEnv {
   SUPABASE_URL?: string;
@@ -219,6 +223,71 @@ function compact<T extends Record<string, unknown>>(row: T): T {
     if (v === "" || v === undefined) delete (out as Record<string, unknown>)[k];
   }
   return out;
+}
+
+/**
+ * BigQuery `analytics.touchpoint.metadata` is a JSON column, not RECORD.
+ * insertAll treats a nested object as a record and rejects it with
+ * "This field: metadata is not a record." while still returning HTTP 200
+ * (skipInvalidRows). Send a JSON string instead.
+ */
+export function serializeTouchpointForInsert(row: TouchpointRow): Record<string, unknown> {
+  const payload = compact({ ...row }) as Record<string, unknown>;
+  payload.metadata = JSON.stringify(row.metadata ?? {});
+  return payload;
+}
+
+/** Secret-free insertErrors summary: reason/location/message only, no debugInfo or row payload. */
+export function summarizeInsertErrors(errors: unknown[]): string {
+  const parts = errors.slice(0, 8).map((item) => {
+    if (!item || typeof item !== "object") return "unknown";
+    const rec = item as {
+      index?: unknown;
+      errors?: Array<{ reason?: string; location?: string; message?: string }>;
+    };
+    const msgs = (Array.isArray(rec.errors) ? rec.errors : [])
+      .slice(0, 4)
+      .map((e) => [e.reason, e.location, e.message].filter(Boolean).join(" "))
+      .filter(Boolean);
+    return `index=${rec.index ?? "?"} ${msgs.join("; ") || "invalid"}`.trim();
+  });
+  return parts.join(" | ").slice(0, 400);
+}
+
+export interface InsertAllOutcome {
+  ok: boolean;
+  insertErrorCount: number;
+  truncated: boolean;
+  summary: string;
+}
+
+/** Parse an insertAll 200 body. Truncated JSON that still mentions insertErrors is a failure. */
+export function insertAllOutcome(text: string): InsertAllOutcome {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed || trimmed === "{}") {
+    return { ok: true, insertErrorCount: 0, truncated: false, summary: "" };
+  }
+  try {
+    const parsed = JSON.parse(trimmed) as { insertErrors?: unknown };
+    const errors = Array.isArray(parsed.insertErrors) ? parsed.insertErrors : [];
+    if (!errors.length) return { ok: true, insertErrorCount: 0, truncated: false, summary: "" };
+    return {
+      ok: false,
+      insertErrorCount: errors.length,
+      truncated: false,
+      summary: summarizeInsertErrors(errors),
+    };
+  } catch {
+    if (/"insertErrors"\s*:/.test(trimmed)) {
+      return {
+        ok: false,
+        insertErrorCount: 0,
+        truncated: true,
+        summary: "unparseable insertErrors (truncated body)",
+      };
+    }
+    return { ok: true, insertErrorCount: 0, truncated: true, summary: "" };
+  }
 }
 
 export function buildOpsLeadRow(
@@ -574,7 +643,7 @@ async function postWithTimeout(
   try {
     const res = await fetchImpl(url, { ...init, signal: controller.signal });
     const text = await res.text().catch(() => "");
-    return { ok: res.ok, status: res.status, text: text.slice(0, 500) };
+    return { ok: res.ok, status: res.status, text: text.slice(0, WAREHOUSE_RESPONSE_CHARS) };
   } catch (err) {
     return {
       ok: false,
@@ -608,13 +677,13 @@ async function writeSupabase(
   });
 
   if (!res.ok) {
-    log(`[warehouse] record_ops_lead failed ${res.status}: ${res.text}`);
+    log(`[warehouse] record_ops_lead failed ${res.status}: ${res.text.slice(0, 500)}`);
     return "error";
   }
   try {
     const parsed = JSON.parse(res.text || "{}") as { ok?: boolean };
     if (parsed.ok === false) {
-      log(`[warehouse] record_ops_lead returned ok:false: ${res.text}`);
+      log(`[warehouse] record_ops_lead returned ok:false: ${res.text.slice(0, 500)}`);
       return "error";
     }
   } catch {
@@ -657,7 +726,7 @@ async function writeBigQuery(
     ignoreUnknownValues: true,
     rows: rows.map((row) => ({
       insertId: row.touchpoint_id,
-      json: compact(row),
+      json: serializeTouchpointForInsert(row),
     })),
   };
 
@@ -671,17 +740,16 @@ async function writeBigQuery(
   });
 
   if (!res.ok) {
-    log(`[warehouse] bigquery insertAll failed ${res.status}: ${res.text}`);
+    log(`[warehouse] bigquery insertAll failed ${res.status}: ${res.text.slice(0, 500)}`);
     return "error";
   }
-  try {
-    const parsed = JSON.parse(res.text || "{}") as { insertErrors?: unknown[] };
-    if (parsed.insertErrors && parsed.insertErrors.length) {
-      log(`[warehouse] bigquery insertErrors: ${JSON.stringify(parsed.insertErrors).slice(0, 400)}`);
-      return "error";
-    }
-  } catch {
-    /* empty body is fine */
+  const outcome = insertAllOutcome(res.text);
+  if (!outcome.ok) {
+    log(
+      `[warehouse] bigquery insertErrors count=${outcome.insertErrorCount}` +
+        `${outcome.truncated ? " truncated=true" : ""}: ${outcome.summary}`
+    );
+    return "error";
   }
   return "ok";
 }
