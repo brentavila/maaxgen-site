@@ -32,6 +32,9 @@ export {
   parseServiceAccount,
   inspectServiceAccountJson,
   formatServiceAccountInspect,
+  serializeTouchpointForInsert,
+  insertAllOutcome,
+  summarizeInsertErrors,
   signGoogleJwt,
   MAAXGEN_CLIENT_ID,
   opsLeadSource,
@@ -62,6 +65,9 @@ const {
   parseServiceAccount,
   inspectServiceAccountJson,
   formatServiceAccountInspect,
+  serializeTouchpointForInsert,
+  insertAllOutcome,
+  summarizeInsertErrors,
   signGoogleJwt,
   MAAXGEN_CLIENT_ID,
   opsLeadSource,
@@ -246,6 +252,76 @@ ok(touches[0].lead_id === LEAD_ID && touches[1].lead_id === LEAD_ID, "both touch
 ok(touches[0].touchpoint_id === `web:${LEAD_ID}:first`, "first-touch id is deterministic");
 ok(touches[1].touchpoint_id === `web:${EVENT_ID}:form_submit`, "form-submit id uses event_id");
 ok(touches[0].client_id === MAAXGEN_CLIENT_ID, "touchpoints use MaaxGen client_id");
+ok(
+  typeof touches[0].metadata === "object" &&
+    touches[0].metadata.event_id === EVENT_ID &&
+    touches[0].metadata.form_id === "contact" &&
+    !Object.prototype.hasOwnProperty.call(touches[0].metadata, "lead_source"),
+  "first-touch metadata is an object with event_id and form_id"
+);
+ok(
+  typeof touches[1].metadata === "object" &&
+    touches[1].metadata.event_id === EVENT_ID &&
+    touches[1].metadata.form_id === "contact" &&
+    touches[1].metadata.lead_source === "contact",
+  "form_submit metadata is an object including lead_source"
+);
+
+const serializedFirst = serializeTouchpointForInsert(touches[0]);
+const serializedSubmit = serializeTouchpointForInsert(touches[1]);
+ok(typeof serializedFirst.metadata === "string", "insertAll metadata is a JSON string, not a nested object");
+ok(typeof serializedSubmit.metadata === "string", "form_submit insertAll metadata is a JSON string");
+let parsedMeta = {};
+try {
+  parsedMeta = JSON.parse(serializedFirst.metadata);
+} catch {
+  parsedMeta = {};
+}
+ok(parsedMeta.event_id === EVENT_ID && parsedMeta.form_id === "contact", "stringified metadata round-trips event_id and form_id");
+ok(typeof serializedFirst.metadata === "string" && serializedFirst.metadata.startsWith("{"), "serialized metadata is a JSON object string");
+
+const insertOk = insertAllOutcome("{}");
+ok(insertOk.ok && insertOk.insertErrorCount === 0, "empty insertAll body is ok");
+const insertRejected = insertAllOutcome(
+  JSON.stringify({
+    insertErrors: [
+      {
+        index: 0,
+        errors: [
+          {
+            reason: "invalid",
+            location: "metadata",
+            debugInfo: "SECRETKEYMATERIAL -----BEGIN PRIVATE KEY-----",
+            message: "This field: metadata is not a record.",
+          },
+        ],
+      },
+      {
+        index: 1,
+        errors: [{ reason: "invalid", location: "metadata", message: "This field: metadata is not a record." }],
+      },
+    ],
+  })
+);
+ok(!insertRejected.ok && insertRejected.insertErrorCount === 2, "insertErrors on HTTP 200 is a failure");
+ok(
+  insertRejected.summary.includes("metadata is not a record") && insertRejected.summary.includes("index=0"),
+  "insertErrors summary keeps reason/location/message"
+);
+ok(
+  !insertRejected.summary.includes("SECRETKEYMATERIAL") && !insertRejected.summary.includes("BEGIN PRIVATE"),
+  "insertErrors summary omits debugInfo"
+);
+ok(
+  !summarizeInsertErrors([{ errors: [{ debugInfo: "SECRETKEYMATERIAL", message: "no" }] }]).includes("SECRETKEYMATERIAL"),
+  "summarizeInsertErrors never copies debugInfo"
+);
+const truncatedErrors = insertAllOutcome(
+  '{"kind":"bigquery#tableDataInsertAllResponse","insertErrors":[{"index":0,"errors":[{"reason":"invalid","debugInfo":"' +
+    "x".repeat(200) +
+    '"'
+);
+ok(!truncatedErrors.ok && truncatedErrors.truncated, "truncated insertErrors JSON is a failure, not ok");
 
 const parsedSa = parseServiceAccount(
   JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com", private_key: "-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n" })
@@ -435,6 +511,30 @@ ok(
   liveCalls.some((c) => c.url.includes("maaxgen-core") && c.url.includes("touchpoint") && c.url.includes("insertAll")),
   "BigQuery insertAll targets maaxgen-core.analytics.touchpoint"
 );
+const bqCall = liveCalls.find((c) => c.url.includes("/insertAll"));
+let bqBody = {};
+try {
+  bqBody = JSON.parse(bqCall?.body || "{}");
+} catch {
+  bqBody = {};
+}
+ok(Array.isArray(bqBody.rows) && bqBody.rows.length === 2, "insertAll sends first-touch and form_submit rows");
+ok(
+  bqBody.rows.every((r) => typeof r.json?.metadata === "string"),
+  "insertAll row json.metadata is a string (JSON column), not a record object"
+);
+ok(
+  bqBody.rows.every((r) => {
+    try {
+      const meta = JSON.parse(r.json.metadata);
+      return meta.event_id === EVENT_ID && meta.form_id === "contact";
+    } catch {
+      return false;
+    }
+  }),
+  "both insertAll rows stringify metadata with event_id and form_id"
+);
+ok(!JSON.stringify(bqBody).includes("google_ads_raw"), "insertAll does not touch google_ads_raw");
 ok(!liveCalls.some((c) => c.url.includes("oauth2.googleapis.com")), "injected token skips the Google OAuth HTTP call");
 ok(!liveCalls.some((c) => /\/rest\/v1\/lead(\?|$)/.test(c.url)), "no direct POST/PATCH to /rest/v1/lead");
 
@@ -472,6 +572,72 @@ const boom = await recordLeadWarehouse(validated.lead, crm, {
 });
 ok(boom.supabase === "error" && boom.bigquery === "skipped", "warehouse fetch failure is returned, not thrown");
 
+const insertErrorLogs = [];
+const insertErrorResult = await recordLeadWarehouse(validated.lead, crm, {
+  dryRun: false,
+  env: {
+    BQ_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com", private_key: "x" }),
+  },
+  fetch: async (url) => {
+    if (String(url).includes("/insertAll")) {
+      return new Response(
+        JSON.stringify({
+          insertErrors: [
+            {
+              index: 0,
+              errors: [
+                {
+                  reason: "invalid",
+                  location: "metadata",
+                  debugInfo: "SECRETKEYMATERIAL",
+                  message: "This field: metadata is not a record.",
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+    }
+    return new Response("no", { status: 500 });
+  },
+  googleAccessToken: async () => "ya29.test-token",
+  log: (msg) => insertErrorLogs.push(msg),
+});
+ok(insertErrorResult.bigquery === "error", "HTTP 200 with insertErrors is warehouse error, not ok");
+ok(
+  insertErrorLogs.some((m) => /bigquery insertErrors/.test(m) && /metadata is not a record/.test(m)),
+  "insertErrors are logged"
+);
+ok(
+  insertErrorLogs.every((m) => !m.includes("SECRETKEYMATERIAL")),
+  "insertErrors log omits debugInfo"
+);
+
+const truncatedLogs = [];
+const truncatedResult = await recordLeadWarehouse(validated.lead, crm, {
+  dryRun: false,
+  env: {
+    BQ_SERVICE_ACCOUNT_JSON: JSON.stringify({ client_email: "sa@x.iam.gserviceaccount.com", private_key: "x" }),
+  },
+  fetch: async (url) => {
+    if (String(url).includes("/insertAll")) {
+      return new Response(
+        '{"insertErrors":[{"index":0,"errors":[{"reason":"invalid","debugInfo":"' + "x".repeat(80),
+        { status: 200 }
+      );
+    }
+    return new Response("no", { status: 500 });
+  },
+  googleAccessToken: async () => "ya29.test-token",
+  log: (msg) => truncatedLogs.push(msg),
+});
+ok(truncatedResult.bigquery === "error", "truncated insertErrors body is warehouse error, not ok");
+ok(
+  truncatedLogs.some((m) => /insertErrors/.test(m) && /truncated/.test(m)),
+  "truncated insertErrors is logged as truncated"
+);
+
 // --- source contract (submitLead + /api/lead) -------------------------------
 
 const leadSrc = readFileSync(join(root, "src/lib/tracking/lead.ts"), "utf8");
@@ -500,6 +666,8 @@ const warehouseSrc = readFileSync(join(root, "src/lib/tracking/warehouse.ts"), "
 ok(warehouseSrc.includes("/rest/v1/rpc/record_ops_lead"), "warehouse.ts calls record_ops_lead RPC");
 ok(!/"Accept-Profile"/.test(warehouseSrc) && !/"Content-Profile"/.test(warehouseSrc), "warehouse.ts does not set ops profile headers");
 ok(!warehouseSrc.includes("/rest/v1/lead"), "warehouse.ts does not POST/PATCH /rest/v1/lead");
+ok(!warehouseSrc.includes("google_ads_raw"), "warehouse.ts does not touch google_ads_raw");
+ok(warehouseSrc.includes("serializeTouchpointForInsert"), "warehouse.ts stringifies touchpoint metadata for insertAll");
 
 const setupSrc = readFileSync(join(root, "tracking/SETUP.md"), "utf8");
 ok(setupSrc.includes("public.record_ops_lead"), "SETUP.md documents the record_ops_lead RPC");
