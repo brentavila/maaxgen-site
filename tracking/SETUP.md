@@ -108,7 +108,7 @@ Webhook or n8n? Point `LEAD_WEBHOOK_URL` straight at GHL. Fewer hops means fewer
 Do **not** add schema `ops` to the Supabase Data API exposed schemas. The RPC is `SECURITY DEFINER` and granted only to `service_role`. The site sends no `Accept-Profile` or `Content-Profile` headers.
 
 1. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on the Vercel production project (maaxgen-brain, ref `nyiyzvvrsgxwwmwhgqef`).
-2. Set `BQ_SERVICE_ACCOUNT_JSON` to a service account JSON that can `bigquery.tables.updateData` (insert) on `maaxgen-core.analytics.touchpoint`. The JSON is a secret; one line in Vercel is fine (`\n` in the private key is OK).
+2. Set `BQ_SERVICE_ACCOUNT_JSON` to a service account JSON that can `bigquery.tables.updateData` (insert) on `maaxgen-core.analytics.touchpoint`. The JSON is a secret; one line in Vercel is fine (`\n` in the private key is OK). The parser also accepts JSON whose PEM `\n` sequences were turned into real newlines, and standard or URL-safe base64 of the JSON. Skip reasons are logged without the secret.
 3. Leave `OPS_CLIENT_ID` unset unless you are writing for a different `brain.clients.id` than the MaaxGen pilot (`2578b693-14cc-5599-93b5-16eadff27346`).
 4. Redeploy. Dry-run / Preview must **not** have these variables, so tests never write live rows.
 
