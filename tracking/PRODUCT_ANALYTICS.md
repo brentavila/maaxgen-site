@@ -54,7 +54,8 @@ The SDK still loads. Do not wrap the PostHog bundle behind the cookie notice.
 On first page view the site mints `lead_id` (see [SETUP.md](./SETUP.md)). PostHog then:
 
 - `posthog.identify(lead_id)`
-- `posthog.register(...)` super properties: `lead_id`, click ids (`gclid`, `gbraid`, `wbraid`, `fbclid`, …), UTMs including `utm_content` (Google ad id), and `hero_variant` once assigned
+- `posthog.register(...)` super properties: `lead_id`, click ids (`gclid`, `gbraid`, `wbraid`, `fbclid`, …), UTMs including `utm_content` (Google ad id)
+- Once the homepage hero resolves, `posthog.register({ hero_variant, hero_variant_source })` so later events (including `form_started` / `lead_submitted` on `/contact`) carry the assignment. `hero_variant_source` is `growthbook` or `fallback`.
 
 Session replay sets `maskAllInputs: true`.
 
@@ -65,13 +66,14 @@ GTM events are unchanged (`form_start`, `generate_lead`, …). PostHog gets two 
 | PostHog event | When | Properties |
 |---|---|---|
 | `form_started` | First interaction with `form[data-lead-form]`, or Growth System `qualification_started` | `lead_id`, `form_id` / `form_name`, `hero_variant` |
-| `lead_submitted` | `/api/lead` returns `ok` | same, plus the form id |
+| `lead_submitted` | `/api/lead` returns `ok` (including CRM-only / not-qualified submits) | same, plus `qualified` and `conversion` (`true` when ads conversions fire; `false` for CRM-only) |
 
 Experiment exposure:
 
-- GrowthBook `trackingCallback` fires `$experiment_started` and `experiment_viewed` when the visitor is enrolled in a real experiment (not a force rule).
-- If the flag resolves via default/force and `trackingCallback` never runs, the site still sends the same two events with the copy that was shown, so PostHog always has the assignment.
-- Properties: `experiment` / `experiment_key`, `variant` / `variation_id`, `$feature_flag`, `$feature_flag_response` (on `$experiment_started`); `experiment_id` / `experiment_key` and `variation_id` (on `experiment_viewed`).
+- GrowthBook `trackingCallback` records enrollment. `$experiment_started` and `experiment_viewed` fire **only** when that callback ran and the assignment was committed — a real experiment, not a timeout.
+- If GrowthBook times out, errors, or the 700 ms UI watchdog shows control, **do not** send those events. Tag the copy with `hero_variant_source=fallback` instead (PostHog super property + event property).
+- A successful flag eval with no experiment (default / force rule) also skips exposure events; `hero_variant_source=growthbook` still lands so later events know which copy was shown.
+- Properties on exposure events: `experiment` / `experiment_key`, `variant` / `variation_id`, `$feature_flag`, `$feature_flag_response` (on `$experiment_started`); `experiment_id` / `experiment_key` and `variation_id` (on `experiment_viewed`).
 
 No emails, names, or phone numbers are sent on these events.
 

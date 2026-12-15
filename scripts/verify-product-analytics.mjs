@@ -37,8 +37,11 @@ export {
   HERO_PAIN_POINT,
   HERO_RESOLVE_TIMEOUT_MS,
   HERO_FALLBACK_MS,
+  HERO_SOURCE_GROWTHBOOK,
+  HERO_SOURCE_FALLBACK,
   isHeroVariant,
   normalizeHeroVariant,
+  isGrowthBookAssignment,
 } from "./src/lib/analytics/hero.ts";
 export { PRODUCT_EVENTS } from "./src/lib/analytics/product-events.ts";
 `,
@@ -69,8 +72,11 @@ const {
   HERO_PAIN_POINT,
   HERO_RESOLVE_TIMEOUT_MS,
   HERO_FALLBACK_MS,
+  HERO_SOURCE_GROWTHBOOK,
+  HERO_SOURCE_FALLBACK,
   isHeroVariant,
   normalizeHeroVariant,
+  isGrowthBookAssignment,
   PRODUCT_EVENTS,
 } = await import(pathToFileURL(outfile).href);
 
@@ -112,6 +118,12 @@ ok(!isHeroVariant("free_trial") && !isHeroVariant(""), "unknown variants are rej
 ok(normalizeHeroVariant("pain_point") === "pain_point", "normalize keeps pain_point");
 ok(normalizeHeroVariant("nope") === HERO_CONTROL, "unknown variant falls back to control");
 ok(HERO_RESOLVE_TIMEOUT_MS < HERO_FALLBACK_MS, "GB timeout is shorter than the unhide fallback");
+ok(isGrowthBookAssignment({ success: true, source: "network" }) === true, "successful GB network init is an assignment");
+ok(isGrowthBookAssignment({ success: true, source: "cache" }) === true, "successful GB cache init is an assignment");
+ok(isGrowthBookAssignment({ success: false, source: "timeout" }) === false, "GB timeout is not an assignment");
+ok(isGrowthBookAssignment({ success: false, source: "error" }) === false, "GB error is not an assignment");
+ok(isGrowthBookAssignment({ success: true, source: "timeout" }) === false, "timeout source is never treated as an assignment");
+ok(HERO_SOURCE_FALLBACK === "fallback" && HERO_SOURCE_GROWTHBOOK === "growthbook", "hero_variant_source values");
 ok(PRODUCT_EVENTS.form_started === "form_started", "form_started event name");
 ok(PRODUCT_EVENTS.lead_submitted === "lead_submitted", "lead_submitted event name");
 ok(PRODUCT_EVENTS.experiment_started === "$experiment_started", "$experiment_started event name");
@@ -134,6 +146,7 @@ ok(contractSrc.includes('"utm_content"'), "UTM_KEYS still includes utm_content")
 ok(contractSrc.includes('"gclid"') && contractSrc.includes('"gbraid"') && contractSrc.includes('"wbraid"') && contractSrc.includes('"fbclid"'), "CLICK_ID_KEYS still includes Google and Meta click ids");
 ok(posthogSrc.includes("UTM_KEYS") && posthogSrc.includes("CLICK_ID_KEYS"), "UTMs and click ids are registered from the tracking contract");
 ok(posthogSrc.includes("ph.register(superProps)"), "campaign fields are PostHog super properties");
+ok(posthogSrc.includes("hero_variant: variant") && posthogSrc.includes("hero_variant_source"), "registerHeroVariant sets hero_variant super properties");
 ok(posthogSrc.includes("window.posthog") || posthogSrc.includes(".posthog = posthog"), "ESM init assigns window.posthog");
 ok(posthogSrc.includes('defaults: "2026-08-30"'), "PostHog uses the current defaults snapshot");
 
@@ -145,10 +158,18 @@ ok(experimentsSrc.includes("deviceType") && experimentsSrc.includes("url"), "GB 
 ok(experimentsSrc.includes("trackingCallback"), "GrowthBook trackingCallback is set");
 ok(experimentsSrc.includes("PRODUCT_EVENTS.experiment_started"), "trackingCallback sends $experiment_started");
 ok(experimentsSrc.includes("PRODUCT_EVENTS.experiment_viewed"), "trackingCallback sends experiment_viewed");
+ok(experimentsSrc.includes("isGrowthBookAssignment"), "GB init success is required before treating the flag as assigned");
+ok(experimentsSrc.includes("HERO_SOURCE_FALLBACK") && experimentsSrc.includes("commitHeroAssignment"), "timeout/error commits fallback without requiring an exposure");
+ok(
+  /source === HERO_SOURCE_GROWTHBOOK && assignment\.exposure/.test(experimentsSrc),
+  "experiment events fire only for a committed GrowthBook exposure"
+);
+ok(!experimentsSrc.includes("if (!tracked) trackExperiment"), "timeout defaultValue is not counted as exposure");
 
 const leadSrc = readFileSync(join(root, "src/lib/tracking/lead.ts"), "utf8");
 ok(leadSrc.includes("heroVariant"), "submitLead sends heroVariant");
 ok(leadSrc.includes("PRODUCT_EVENTS.lead_submitted"), "submitLead captures lead_submitted on success");
+ok(leadSrc.includes("qualified") && leadSrc.includes("conversion: qualified"), "lead_submitted includes qualified and conversion");
 ok(leadSrc.includes("eventCallback"), "submitLead still waits on GTM eventCallback");
 
 const autoSrc = readFileSync(join(root, "src/lib/tracking/auto.ts"), "utf8");
@@ -156,6 +177,10 @@ ok(autoSrc.includes('track("form_start"'), "form_start still fires for GTM");
 ok(autoSrc.includes("PRODUCT_EVENTS.form_started"), "form_started also fires for PostHog");
 
 const layoutSrc = readFileSync(join(root, "src/layouts/BaseLayout.astro"), "utf8");
+const initSrc = readFileSync(join(root, "src/lib/analytics/init.ts"), "utf8");
+ok(initSrc.includes("HERO_SOURCE_FALLBACK"), "UI watchdog commits a fallback assignment");
+ok(initSrc.includes("commitHeroAssignment"), "init registers the hero variant after it resolves");
+
 ok(layoutSrc.includes("initProductAnalytics"), "BaseLayout inits product analytics");
 ok(layoutSrc.includes("initTracking"), "BaseLayout still inits conversion tracking");
 ok(layoutSrc.includes("ConsentManager"), "ConsentManager is still in the layout");

@@ -20,8 +20,25 @@ export const HERO_RESOLVE_TIMEOUT_MS = 400;
  */
 export const HERO_FALLBACK_MS = 700;
 
+/** How the visible hero was chosen. `fallback` is timeout/error, not an experiment exposure. */
+export const HERO_SOURCE_GROWTHBOOK = "growthbook";
+export const HERO_SOURCE_FALLBACK = "fallback";
+export const HERO_SOURCES = [HERO_SOURCE_GROWTHBOOK, HERO_SOURCE_FALLBACK] as const;
+export type HeroVariantSource = (typeof HERO_SOURCES)[number];
+export const HERO_SOURCE_STORAGE_KEY = "maaxgen-hero-variant-source";
+export const HERO_SOURCE_COOKIE = "mx_hero_src";
+
 export function isHeroVariant(value: unknown): value is HeroVariant {
   return value === HERO_CONTROL || value === HERO_PAIN_POINT;
+}
+
+export function isHeroVariantSource(value: unknown): value is HeroVariantSource {
+  return value === HERO_SOURCE_GROWTHBOOK || value === HERO_SOURCE_FALLBACK;
+}
+
+/** GrowthBook `init()` resolved a payload. Timeout and fetch errors are not assignments. */
+export function isGrowthBookAssignment(init: { success?: boolean; source?: string }): boolean {
+  return init.success === true && init.source !== "timeout" && init.source !== "error";
 }
 
 export function normalizeHeroVariant(value: unknown): HeroVariant {

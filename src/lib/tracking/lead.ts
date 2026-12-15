@@ -101,11 +101,14 @@ export async function submitLead(input: SubmitLeadInput): Promise<LeadResponse> 
 
   if (response.ok) {
     try {
+      const qualified = request.conversion !== false;
       captureProductEvent(PRODUCT_EVENTS.lead_submitted, {
         lead_id: request.leadId,
         form_id: request.formId,
         form_name: request.formId,
         hero_variant: request.heroVariant || heroVariant,
+        conversion: qualified,
+        qualified,
       });
     } catch {
       /* product analytics never blocks the lead */

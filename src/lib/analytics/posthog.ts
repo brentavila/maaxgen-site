@@ -8,7 +8,7 @@ import { CLICK_ID_KEYS, UTM_KEYS } from "../tracking/contract";
 import { getAttribution } from "../tracking/attribution";
 import { getConsent } from "../tracking/consent";
 import { isRestrictedAnalyticsRegion } from "./consent-region";
-import { getHeroVariant } from "./variant-store";
+import { getHeroVariant, getHeroVariantSource } from "./variant-store";
 import { POSTHOG_HOST, POSTHOG_KEY } from "./keys";
 
 const INIT_FLAG = "__maaxPosthogInit";
@@ -52,6 +52,8 @@ function campaignProperties(): Record<string, string> {
   }
   const hero = getHeroVariant();
   if (hero) out.hero_variant = hero;
+  const source = getHeroVariantSource();
+  if (source) out.hero_variant_source = source;
   return out;
 }
 
@@ -130,6 +132,8 @@ export function captureProductEvent(
     }
     const hero = getHeroVariant();
     if (hero && cleaned.hero_variant === undefined) cleaned.hero_variant = hero;
+    const source = getHeroVariantSource();
+    if (source && cleaned.hero_variant_source === undefined) cleaned.hero_variant_source = source;
     try {
       const leadId = getAttribution().leadId;
       if (leadId && cleaned.lead_id === undefined) cleaned.lead_id = leadId;
@@ -142,11 +146,12 @@ export function captureProductEvent(
   }
 }
 
-export function registerHeroVariant(variant: string): void {
+export function registerHeroVariant(variant: string, source?: string): void {
   try {
-    if (typeof posthog?.register === "function") {
-      posthog.register({ hero_variant: variant });
-    }
+    if (typeof posthog?.register !== "function") return;
+    const props: Record<string, string> = { hero_variant: variant };
+    if (source) props.hero_variant_source = source;
+    posthog.register(props);
   } catch {
     /* ignore */
   }

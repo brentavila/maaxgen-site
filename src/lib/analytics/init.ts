@@ -1,7 +1,7 @@
-import { initPosthog } from "./posthog";
 import { applyHeroVariant, revealHeroControl } from "./apply-hero";
-import { resolveHeroVariant } from "./experiments";
-import { HERO_FALLBACK_MS } from "./hero";
+import { commitHeroAssignment, resolveHeroVariant, type HeroAssignment } from "./experiments";
+import { HERO_CONTROL, HERO_FALLBACK_MS, HERO_SOURCE_FALLBACK } from "./hero";
+import { initPosthog } from "./posthog";
 
 let productInitStarted = false;
 
@@ -23,24 +23,31 @@ export async function initProductAnalytics(): Promise<void> {
   if (!hero) return;
 
   let settled = false;
-  const finish = (variant: string) => {
+  const finish = (assignment: HeroAssignment) => {
     if (settled) return;
     settled = true;
     try {
-      applyHeroVariant(variant);
+      applyHeroVariant(assignment.variant);
     } catch {
       revealHeroControl();
     }
+    try {
+      commitHeroAssignment(assignment);
+    } catch {
+      /* analytics never breaks the page */
+    }
   };
 
-  const watchdog = window.setTimeout(() => finish("control"), HERO_FALLBACK_MS);
+  const watchdog = window.setTimeout(() => {
+    finish({ variant: HERO_CONTROL, source: HERO_SOURCE_FALLBACK });
+  }, HERO_FALLBACK_MS);
 
   try {
-    const variant = await resolveHeroVariant();
+    const assignment = await resolveHeroVariant();
     window.clearTimeout(watchdog);
-    finish(variant);
+    finish(assignment);
   } catch {
     window.clearTimeout(watchdog);
-    finish("control");
+    finish({ variant: HERO_CONTROL, source: HERO_SOURCE_FALLBACK });
   }
 }
