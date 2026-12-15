@@ -199,6 +199,7 @@ export function validateLeadRequest(body: unknown): ValidationResult {
       hp: "",
       elapsedMs,
       conversion: b.conversion !== false,
+      heroVariant: str(b.heroVariant || fields.heroVariant || fields.hero_variant, 64).trim(),
     },
   };
 }
@@ -222,6 +223,8 @@ const FIELD_TO_CRM: Record<string, CrmKey> = {
   promo_name: "promo_name",
   smsConsent: "sms_consent",
   sms_consent: "sms_consent",
+  heroVariant: "hero_variant",
+  hero_variant: "hero_variant",
 };
 
 /** `_fbc` value from an fbclid: fb.1.<ms>.<fbclid>. */
@@ -335,6 +338,7 @@ export function buildCrmPayload(
   out.user_agent = ids.userAgent || ctx.userAgent || "";
   out.ip_address = ctx.ipAddress;
   out.sessions = attribution.sessions ? String(attribution.sessions) : "";
+  if (!out.hero_variant && lead.heroVariant) out.hero_variant = lead.heroVariant;
   out.extra_json = Object.keys(extra).length ? JSON.stringify(extra) : "";
 
   return out;

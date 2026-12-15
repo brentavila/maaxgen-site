@@ -2,7 +2,10 @@
  * Page-level automatic tracking: attribution capture plus delegated listeners for
  * tel:/mailto: links, [data-track-cta] buttons, and the first focus in form[data-lead-form].
  */
-import { captureAttribution } from "./attribution";
+import { captureProductEvent } from "../analytics/posthog";
+import { PRODUCT_EVENTS } from "../analytics/product-events";
+import { getHeroVariant } from "../analytics/variant-store";
+import { captureAttribution, getAttribution } from "./attribution";
 import type { LeadFormId } from "./contract";
 import { track } from "./track";
 
@@ -58,7 +61,20 @@ function onFocusIn(event: Event): void {
     const form = target.closest<HTMLFormElement>("form[data-lead-form]");
     if (!form || startedForms.has(form)) return;
     startedForms.add(form);
-    track("form_start", { form_id: (form.dataset.leadForm || "") as LeadFormId | "" });
+    const formId = (form.dataset.leadForm || "") as LeadFormId | "";
+    track("form_start", { form_id: formId });
+    let leadId = "";
+    try {
+      leadId = getAttribution().leadId;
+    } catch {
+      leadId = "";
+    }
+    captureProductEvent(PRODUCT_EVENTS.form_started, {
+      lead_id: leadId,
+      form_id: formId,
+      form_name: formId,
+      hero_variant: getHeroVariant(),
+    });
   } catch {
     /* analytics never breaks the page */
   }

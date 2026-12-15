@@ -51,9 +51,11 @@ const office = getFounderImage("founder-office");
   title="MaaxGen"
   description="Most small business owners are paying for traffic that never turns into money. MaaxGen connects your ads, website, and follow-up, then shows you a custom plan with clear pricing."
 >
-  <!-- STOP -->
-  <section class="story-hero" aria-labelledby="story-hero-title">
-    <div class="container story-hero__inner">
+  <!-- STOP. Two copy blocks; GrowthBook picks one. Hidden until the variant
+       resolves (or 700ms) so the headline does not flash. Without JS, control
+       stays visible and pain_point stays hidden. -->
+  <section class="story-hero" data-hero-experiment data-hero-pending data-hero-variant="control" aria-labelledby="story-hero-title">
+    <div class="container story-hero__inner" data-hero-copy="control">
       <p class="home-kicker">For local and e-commerce business owners</p>
       <h1 id="story-hero-title" class="story-hero__title">
         Most small business owners are paying for traffic that never turns into money.
@@ -70,7 +72,30 @@ const office = getFounderImage("founder-office");
         <p class="home-cta__micro">We’ll show you the exact gaps and what it costs to close them.</p>
       </div>
     </div>
+    <div class="container story-hero__inner" data-hero-copy="pain_point" hidden>
+      <p class="home-kicker">For local and e-commerce business owners</p>
+      <h1 class="story-hero__title">Ad Spend Not Converting?</h1>
+      <p class="story-hero__sub">
+        <span>Ads, CRM, and follow-up should tell you which spend becomes leads.</span>
+        <span>Connect them with AI so you can see what actually drives conversations.</span>
+        <strong>Then we’ll show you a custom plan with clear pricing.</strong>
+      </p>
+      <div class="home-cta">
+        <a class="btn btn--primary home-cta__btn" href="/contact/" data-plan-open data-track-cta="story-hero-pain">
+          {CTA_LABEL} <span aria-hidden="true">→</span>
+        </a>
+        <p class="home-cta__micro">We’ll show you the exact gaps and what it costs to close them.</p>
+      </div>
+    </div>
   </section>
+  <script is:inline>
+    (function () {
+      setTimeout(function () {
+        var el = document.querySelector("[data-hero-experiment][data-hero-pending]");
+        if (el) el.removeAttribute("data-hero-pending");
+      }, 700);
+    })();
+  </script>
 
   <!-- STAY / FEEL -->
   <section class="section home-problem" aria-labelledby="home-problem-title">

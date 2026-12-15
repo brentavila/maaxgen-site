@@ -3,6 +3,9 @@
  * POSTs the LeadRequest to /api/lead; only on ok does it fire the browser conversions
  * (dataLayer user_data + generate_lead, Meta Lead with the same event id for CAPI dedupe).
  */
+import { captureProductEvent } from "../analytics/posthog";
+import { PRODUCT_EVENTS } from "../analytics/product-events";
+import { getHeroVariant } from "../analytics/variant-store";
 import { LEAD_VALUES, type LeadContact, type LeadFormId, type LeadRequest, type LeadResponse } from "./contract";
 import { getAttribution } from "./attribution";
 import { getConsent } from "./consent";
@@ -57,19 +60,29 @@ export async function submitLead(input: SubmitLeadInput): Promise<LeadResponse> 
     consent = { ads: true, analytics: true };
   }
 
+  let heroVariant = "";
+  try {
+    heroVariant = (input.fields?.heroVariant || input.fields?.hero_variant || getHeroVariant() || "").trim();
+  } catch {
+    heroVariant = "";
+  }
+  const fields = { ...(input.fields ?? {}) };
+  if (heroVariant && !fields.heroVariant && !fields.hero_variant) fields.heroVariant = heroVariant;
+
   const request: LeadRequest = {
     eventId,
     leadId: attribution?.leadId ?? "",
     formId: input.formId,
     leadSource,
     contact: input.contact,
-    fields: input.fields ?? {},
+    fields,
     attribution,
     ids,
     consent,
     hp: input.hp ?? "",
     elapsedMs: Math.max(0, Date.now() - (input.startedAt || Date.now())),
     conversion: input.conversion !== false,
+    heroVariant,
   };
 
   const res = await fetch(LEAD_ENDPOINT, {
@@ -85,6 +98,22 @@ export async function submitLead(input: SubmitLeadInput): Promise<LeadResponse> 
     response = { ok: false, mode: "sent", error: `HTTP ${res.status}` };
   }
   if (!res.ok && response.ok) response = { ok: false, mode: response.mode, error: `HTTP ${res.status}` };
+
+  if (response.ok) {
+    try {
+      const qualified = request.conversion !== false;
+      captureProductEvent(PRODUCT_EVENTS.lead_submitted, {
+        lead_id: request.leadId,
+        form_id: request.formId,
+        form_name: request.formId,
+        hero_variant: request.heroVariant || heroVariant,
+        conversion: qualified,
+        qualified,
+      });
+    } catch {
+      /* product analytics never blocks the lead */
+    }
+  }
 
   if (response.ok && request.conversion !== false) await fireLeadConversion(request);
   return response;

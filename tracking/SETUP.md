@@ -26,6 +26,7 @@ What fires where:
 | `click_to_call` | event | Click to call (secondary) | Contact |
 | `begin_plan`, `add_to_shortlist`, `view_item` | event | | InitiateCheckout, AddToWishlist, ViewContent |
 | `form_start`, `form_error`, `click_email`, `cta_click`, promo, grader | event | | |
+| PostHog `form_started` / `lead_submitted` (see [PRODUCT_ANALYTICS.md](./PRODUCT_ANALYTICS.md)) | | | |
 
 ---
 
@@ -70,6 +71,8 @@ Vercel → the maaxgen-site project → Settings → Environment Variables.
 | `OPS_CLIENT_ID` | leave unset (defaults to the MaaxGen pilot client) | leave empty | Optional override of `brain.clients.id`. |
 | `BQ_PROJECT` / `BQ_DATASET` | leave unset (`maaxgen-core` / `analytics`) | leave empty | Optional overrides. |
 
+PostHog and GrowthBook public keys already exist on the project as `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_GROWTHBOOK_CLIENT_KEY`, and `NEXT_PUBLIC_GROWTHBOOK_API_HOST`. Astro inlines `NEXT_PUBLIC_` (and `PUBLIC_`) via `vite.envPrefix`; see [PRODUCT_ANALYTICS.md](./PRODUCT_ANALYTICS.md).
+
 Redeploy after changing variables. Vercel only reads them at deploy time.
 
 Required: if `LEAD_WEBHOOK_URL` is missing on the project that serves www.maaxgen.com, every form shows its error message and the Vercel logs show `LEAD_WEBHOOK_URL is not set`. Set it on that project (Settings → Domains shows which one) and redeploy.
@@ -78,7 +81,7 @@ Required: if `LEAD_WEBHOOK_URL` is missing on the project that serves www.maaxge
 
 The site now sends one flat JSON object per lead. Its keys are always the same, and empty values are sent as `""`.
 
-**3a. Create custom contact fields** (Settings → Custom Fields) for the attribution you want on the contact: `lead_id`, `first_source`, `first_medium`, `first_campaign`, `first_landing_page`, `last_source`, `last_medium`, `last_campaign`, `last_term`, `last_landing_page`, `google_click_id`, `gbraid`, `wbraid`, `fbclid`, `fbc`, `fbp`, `form_id`, `lead_source`, `event_id`, `industry`, `qualifier`, `interested_services`, `promo_id`.
+**3a. Create custom contact fields** (Settings → Custom Fields) for the attribution you want on the contact: `lead_id`, `first_source`, `first_medium`, `first_campaign`, `first_landing_page`, `last_source`, `last_medium`, `last_campaign`, `last_term`, `last_landing_page`, `google_click_id`, `gbraid`, `wbraid`, `fbclid`, `fbc`, `fbp`, `form_id`, `lead_source`, `event_id`, `industry`, `qualifier`, `interested_services`, `promo_id`, `hero_variant`.
 *Why:* `lead_id` is the stable person key across GHL, Supabase, and BigQuery. `google_click_id`, `gbraid`, `wbraid`, `fbc`, and `fbp` are what let you send *qualified* and *closed* results back to Google and Meta later (step 10). If they are not stored now, that history is gone.
 
 The MAAXGEN sub-account already has `lead_id` (`contact.lead_id`, field id `Qjb5R4W4BQvEuAd2V9Ld`) and `google_click_id`. Do not create a second field named `gclid`.
@@ -95,7 +98,7 @@ The MAAXGEN sub-account already has `lead_id` (`contact.lead_id`, field id `Qjb5
 
 Then add your opportunity creation (pipeline stage "New lead"), owner assignment, and the AI follow-up.
 
-The full key list is `CRM_KEYS` in `src/lib/tracking/contract.ts`. `extra_json` holds anything a form collects that has no column of its own, such as grader answers and Growth System details.
+The full key list is `CRM_KEYS` in `src/lib/tracking/contract.ts`. `extra_json` holds anything a form collects that has no column of its own, such as grader answers and Growth System details. `hero_variant` is the homepage experiment assignment (`control` or `pain_point`); map it if you want GHL reporting by ad-angle test. Product analytics (PostHog) and the experiment SDK (GrowthBook) are documented in [PRODUCT_ANALYTICS.md](./PRODUCT_ANALYTICS.md).
 
 Webhook or n8n? Point `LEAD_WEBHOOK_URL` straight at GHL. Fewer hops means fewer ways to lose a lead. Use n8n for step 10, where it earns its place. Supabase and BigQuery are written from `/api/lead` itself so GHL does not have to be in that path.
 

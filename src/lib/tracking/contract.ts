@@ -120,6 +120,8 @@ export interface LeadRequest {
   elapsedMs: number;
   /** false = CRM only: no browser generate_lead / Meta Lead and no server CAPI. Omitted means true. */
   conversion?: boolean;
+  /** Homepage hero experiment (`lp_hero_variant`): "control" | "pain_point". Empty when unseen. */
+  heroVariant?: string;
 }
 
 export interface LeadResponse {
@@ -143,6 +145,7 @@ export const CRM_KEYS = [
   "gclid", "google_click_id", "gbraid", "wbraid", "fbclid", "msclkid", "ttclid",
   "fbp", "fbc", "ga_client_id", "ga_session_id",
   "page_url", "user_agent", "ip_address", "sessions",
+  "hero_variant", // homepage experiment assignment (control | pain_point)
   "extra_json", // JSON string of any `fields` not mapped above, so nothing a form collects is lost
 ] as const;
 
