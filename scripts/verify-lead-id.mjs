@@ -195,6 +195,7 @@ ok(fromUrl.params.gclid === "ABC", "touchFromUrl captures gclid");
 
 ok(CRM_KEYS.includes("lead_id"), "CRM_KEYS includes lead_id");
 ok(CRM_KEYS.includes("google_click_id"), "CRM_KEYS includes google_click_id");
+ok(CRM_KEYS.includes("hero_variant"), "CRM_KEYS includes hero_variant");
 
 const validated = validateLeadRequest(sampleBody());
 ok(validated.kind === "ok", `validateLeadRequest accepts a good body (${validated.kind})`);
@@ -217,6 +218,7 @@ ok(
   "CRM payload has every CRM_KEYS entry"
 );
 ok(Object.keys(crm).length === CRM_KEYS.length, "CRM payload has no extra keys");
+ok(crm.hero_variant === "", "hero_variant is empty when the client omitted it");
 
 const noClick = validateLeadRequest(
   sampleBody({
@@ -266,6 +268,22 @@ ok(
     touches[1].metadata.lead_source === "contact",
   "form_submit metadata is an object including lead_source"
 );
+ok(!Object.prototype.hasOwnProperty.call(touches[1].metadata, "hero_variant"), "form_submit metadata omits hero_variant when unset");
+
+const withHero = validateLeadRequest(sampleBody({ heroVariant: "pain_point", fields: { message: "hello", heroVariant: "pain_point" } }));
+ok(withHero.kind === "ok" && withHero.lead.heroVariant === "pain_point", "validateLeadRequest keeps heroVariant");
+const crmHero = buildCrmPayload(withHero.lead, { ipAddress: "203.0.113.9", submittedAt: new Date("2026-01-03T00:00:00.000Z") });
+ok(crmHero.hero_variant === "pain_point", "CRM payload includes hero_variant");
+ok(crmHero.lead_id === LEAD_ID && crmHero.google_click_id === "CjwTEST123", "hero_variant does not drop lead_id or google_click_id");
+const heroTouches = buildTouchpointRows(withHero.lead, crmHero);
+ok(heroTouches[1].metadata.hero_variant === "pain_point", "form_submit metadata stores hero_variant");
+ok(heroTouches[0].metadata.hero_variant === "pain_point", "first-touch metadata stores hero_variant when set");
+ok(heroTouches[0].lead_id === LEAD_ID, "hero_variant does not change ops/BQ lead_id");
+const serializedHero = serializeTouchpointForInsert(heroTouches[1]);
+ok(typeof serializedHero.metadata === "string" && JSON.parse(serializedHero.metadata).hero_variant === "pain_point", "insertAll metadata JSON includes hero_variant");
+const opsWithHero = buildOpsLeadRow(withHero.lead, crmHero);
+ok(!Object.prototype.hasOwnProperty.call(opsWithHero, "hero_variant"), "ops.lead row has no hero_variant column");
+ok(opsWithHero.lead_id === LEAD_ID && opsWithHero.email === "ada@example.com", "ops.lead row is unchanged aside from existing fields");
 
 const serializedFirst = serializeTouchpointForInsert(touches[0]);
 const serializedSubmit = serializeTouchpointForInsert(touches[1]);

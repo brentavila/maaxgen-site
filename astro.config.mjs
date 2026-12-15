@@ -20,6 +20,9 @@ export default defineConfig({
     "/book-call": "/growth-system/book/",
   },
   vite: {
+    // Astro's default prefix is PUBLIC_. Vercel already has NEXT_PUBLIC_* keys
+    // for PostHog and GrowthBook; exposing that prefix lets the client read them.
+    envPrefix: ["PUBLIC_", "NEXT_PUBLIC_"],
     optimizeDeps: {
       noDiscovery: true,
       include: [],

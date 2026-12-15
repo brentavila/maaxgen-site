@@ -44,6 +44,20 @@
     oklch(0.985 0.008 90);
 }
 
+/* Hold the hero until GrowthBook assigns a variant. Space is reserved
+   (visibility, not display) so the layout does not jump. If JS never
+   clears data-hero-pending, CSS unhides control after 700ms. */
+html.js .story-hero[data-hero-pending] {
+  visibility: hidden;
+  animation: story-hero-pending-fallback 0s 700ms forwards;
+}
+
+@keyframes story-hero-pending-fallback {
+  to {
+    visibility: visible;
+  }
+}
+
 .story-hero__inner {
   max-width: 52rem;
 }

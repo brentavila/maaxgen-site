@@ -367,7 +367,11 @@ export function buildTouchpointRows(
     utm_content: first.params.utm_content || "",
     landing_page_url: first.landingPage || "",
     referrer_url: first.referrer || "",
-    metadata: { event_id: lead.eventId, form_id: lead.formId },
+    metadata: {
+      event_id: lead.eventId,
+      form_id: lead.formId,
+      ...(lead.heroVariant ? { hero_variant: lead.heroVariant } : {}),
+    },
   };
 
   const submitRow: TouchpointRow = {
@@ -388,6 +392,7 @@ export function buildTouchpointRows(
       event_id: lead.eventId,
       form_id: lead.formId,
       lead_source: lead.leadSource || lead.formId,
+      ...(lead.heroVariant ? { hero_variant: lead.heroVariant } : {}),
     },
   };
 

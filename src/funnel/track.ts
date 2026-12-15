@@ -1,4 +1,7 @@
-import { track } from "../lib/tracking";
+import { captureProductEvent } from "../lib/analytics/posthog";
+import { PRODUCT_EVENTS } from "../lib/analytics/product-events";
+import { getHeroVariant } from "../lib/analytics/variant-store";
+import { getAttribution, track } from "../lib/tracking";
 import { hasEventFired, markEventFired } from "./state";
 import { trackBookingOnce } from "./booking";
 import type { FunnelEventName } from "./types";
@@ -27,6 +30,18 @@ export function trackFunnelEvent(
         if (onceKey && hasEventFired(onceKey)) return;
         if (onceKey) markEventFired(onceKey);
         track("form_start", { form_id: "growth_system" });
+        let leadId = "";
+        try {
+          leadId = getAttribution().leadId;
+        } catch {
+          leadId = "";
+        }
+        captureProductEvent(PRODUCT_EVENTS.form_started, {
+          lead_id: leadId,
+          form_id: "growth_system",
+          form_name: "growth_system",
+          hero_variant: getHeroVariant(),
+        });
         return;
       case "lead_highly_qualified":
       case "lead_potentially_qualified":

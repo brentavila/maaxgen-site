@@ -11,10 +11,13 @@
     "preview": "astro preview",
     "astro": "astro",
     "verify:gtm-ads": "node scripts/verify-gtm-ads.mjs",
-    "verify:lead-id": "node scripts/verify-lead-id.mjs"
+    "verify:lead-id": "node scripts/verify-lead-id.mjs",
+    "verify:product-analytics": "node scripts/verify-product-analytics.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^10.0.8",
-    "astro": "^6.3.7"
+    "@growthbook/growthbook": "^2.2.0",
+    "astro": "^6.3.7",
+    "posthog-js": "^1.460.0"
   }
 }
